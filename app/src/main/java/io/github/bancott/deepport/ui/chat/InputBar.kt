@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,7 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -99,6 +100,7 @@ fun DsInputBar(
     val colors = DsTheme.colors
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     // 点「修改并创建分支」后输入栏自动抬起：请求焦点并唤起键盘
     LaunchedEffect(editing) {
         if (editing) {
@@ -168,6 +170,7 @@ fun DsInputBar(
                     text = state.text,
                     onTextChange = onTextChange,
                     focusRequester = focusRequester,
+                    keyboardVisible = keyboardVisible,
                 )
             }
 
@@ -283,9 +286,9 @@ private fun InputTextField(
     text: String,
     onTextChange: (String) -> Unit,
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+    keyboardVisible: Boolean = false,
 ) {
     val colors = DsTheme.colors
-    var focused by remember { mutableStateOf(false) }
     // 外部回填（例如点「修改并创建分支」）时把光标放到文本结尾，
     // 否则 String 版 BasicTextField 会默认落在开头。
     var fieldValue by remember {
@@ -320,8 +323,7 @@ private fun InputTextField(
                 } else {
                     Modifier
                 },
-            )
-            .onFocusChanged { focused = it.isFocused },
+            ),
         textStyle = DsText.bodyTight.copy(color = colors.textPrimary),
         cursorBrush = SolidColor(colors.primary),
         maxLines = 5,
@@ -329,7 +331,7 @@ private fun InputTextField(
             Box {
                 if (text.isEmpty()) {
                     Text(
-                        text = if (focused) "发消息" else "发消息或按住说话",
+                        text = if (keyboardVisible) "发消息" else "发消息或按住说话",
                         style = DsText.bodyTight,
                         color = colors.textTertiary,
                     )
