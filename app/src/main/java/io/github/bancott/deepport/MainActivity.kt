@@ -72,7 +72,6 @@ import io.github.bancott.deepport.ui.chat.rememberVoiceInput
 import io.github.bancott.deepport.ui.web.WebScreen
 import io.github.bancott.deepport.ui.web.openInBrowserTab
 import io.github.bancott.deepport.ui.settings.AboutScreen
-import io.github.bancott.deepport.ui.settings.AccountScreen
 import io.github.bancott.deepport.ui.settings.AppearanceOptions
 import io.github.bancott.deepport.ui.settings.FontSizeScreen
 import io.github.bancott.deepport.ui.settings.HelpScreen
@@ -143,7 +142,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Chat, Search, Settings, Model, Account, Data, Personalization, FontSize, Help, About }
+private enum class Screen { Chat, Search, Settings, Model, Data, Personalization, FontSize, Help, About }
 
 /**
  * 导航栈的一层。抽屉展开状态记在这一层上：
@@ -486,15 +485,6 @@ private fun App(isDark: Boolean) {
             onSelect = { store.updateFontScale(it) },
         )
 
-        Screen.Account -> AccountScreen(
-            userName = store.userName,
-            userAvatar = store.userAvatar,
-            onBack = { navBack() },
-            onLogin = {
-                webTarget = "https://platform.deepseek.com/sign_in" to "登录 DeepSeek"
-            },
-        )
-
         Screen.Data -> {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             DataScreen(
@@ -571,6 +561,7 @@ private fun App(isDark: Boolean) {
 
         Screen.Settings -> SettingsScreen(
             modelLabel = store.model.ifBlank { "未配置" },
+            accountLabel = store.userName.ifBlank { "未登录" },
             themeLabel = AppearanceOptions.firstOrNull { it.first == store.themeMode }?.second ?: "跟随系统",
             languageLabel = LanguageOptions.firstOrNull { it.first == store.language }?.second ?: "系统",
             // 图标跟“最终生效主题”走，而不是系统深色；system 模式下两者相等，
@@ -580,7 +571,9 @@ private fun App(isDark: Boolean) {
             // 返回时 pop 回上一层，会话页那层记着"抽屉是开着的"，所以能还原成推页形态
             onBack = { navBack() },
             onModel = { navPush(Screen.Model) },
-            onAccount = { navPush(Screen.Account) },
+            onAccount = {
+                webTarget = "https://platform.deepseek.com/sign_in" to "登录 DeepSeek"
+            },
             onData = { navPush(Screen.Data) },
             onPersonalization = { navPush(Screen.Personalization) },
             onFontSize = { navPush(Screen.FontSize) },

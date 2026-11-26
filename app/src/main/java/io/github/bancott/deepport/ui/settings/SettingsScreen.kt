@@ -57,6 +57,7 @@ import io.github.bancott.deepport.ui.theme.DsTheme
 @Composable
 fun SettingsScreen(
     modelLabel: String,
+    accountLabel: String = "未登录",
     themeLabel: String = "跟随系统",
     languageLabel: String = "系统",
     isDarkTheme: Boolean,
@@ -147,7 +148,12 @@ fun SettingsScreen(
         ) {
             SectionLabel("账户")
             SettingsGroup {
-                SettingsRow(R.drawable.ic_user_regular, "账号管理", onClick = onAccount)
+                SettingsRow(
+                    R.drawable.ic_user_regular,
+                    "账号管理",
+                    value = accountLabel,
+                    onClick = onAccount,
+                )
                 SettingsRow(R.drawable.ic_data_regular, "数据管理", onClick = onData)
                 // 这两项是复刻版新增：官方壳不接官方账号体系，但模型 Key 必须有地方配。
                 SettingsRow(R.drawable.ic_enhance_outline_20, "模型设置", value = modelLabel, onClick = onModel)
