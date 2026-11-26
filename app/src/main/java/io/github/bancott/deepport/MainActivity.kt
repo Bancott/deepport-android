@@ -534,13 +534,6 @@ private fun App(isDark: Boolean) {
             onOpenAgreement = {
                 webTarget = "https://cdn.deepseek.com/policies/zh-CN/deepseek-terms-of-use.html" to "服务协议"
             },
-            onCheckUpdate = {
-                openInBrowserTab(
-                    context = context,
-                    url = "https://github.com/Bancott/deepport-android/releases",
-                    toolbarColor = browserChromeColor,
-                )
-            },
         )
 
         Screen.Model -> ModelSettingsScreen(
