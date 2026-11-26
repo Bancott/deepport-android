@@ -407,7 +407,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     text = merged,
                     mode = InputMode.Text,
                     transcribing = false,
-                    transcribedNotice = "🎙 已转为文字，可编辑",
+                    transcribedNotice = "已转为文字，可编辑",
                 ),
             )
         }
