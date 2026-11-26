@@ -181,9 +181,7 @@ fun DshScreen(
                         .background(colors.primary, RoundedCornerShape(14.dp))
                         .clickable(enabled = !connecting) {
                             connecting = true
-                            // IPv6 地址允许写成 [2001:...]，socket 里不能带方括号
-                            val cleanHost = host.trim().removePrefix("[").removeSuffix("]")
-                            val result = client.connect(cleanHost, port.toIntOrNull() ?: 17890, token.trim())
+                            val result = client.connect(host.trim(), port.toIntOrNull() ?: 17890, token.trim())
                             connecting = false
                             connected = result.isSuccess
                             if (!connected) {
@@ -203,11 +201,7 @@ fun DshScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = if (host.contains(":")) {
-                        "IPv6 直连：手机用流量（5G）即可，端口 17890；电脑上先运行 relay"
-                    } else {
-                        "电脑上先运行：node dsh-bridge/relay.mjs --port 17890 --token " + token
-                    },
+                    text = "电脑上先运行：node dsh-bridge/relay.mjs --port 17890 --token " + token,
                     style = DsText.caption.copy(fontSize = 12.sp),
                     color = colors.textSecondary,
                 )
