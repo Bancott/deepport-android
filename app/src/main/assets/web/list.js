@@ -40,6 +40,7 @@
     // 原生 ic_share_outline_20（官方 2.8.0 提取的实心箭头），不是自绘的方框+上箭头
     share: '<svg viewBox="0 0 20 20" fill="currentColor"><path d="M9.741,2.914C9.742,2.111 10.659,1.693 11.262,2.153L11.377,2.257L17.909,9.068C18.41,9.59 18.41,10.415 17.909,10.937L11.377,17.744C10.785,18.361 9.741,17.941 9.741,17.086V13.284C8.646,13.337 6.167,13.827 3.01,16.759C2.776,16.975 2.46,17.01 2.208,16.914C1.948,16.813 1.714,16.551 1.715,16.193L1.724,15.791C1.802,13.758 2.409,11.388 3.703,9.462C4.991,7.544 6.972,6.06 9.741,5.832V2.914ZM11.241,6.53C11.241,6.973 10.879,7.3 10.473,7.301C7.898,7.307 6.117,8.56 4.948,10.299C4.106,11.553 3.591,13.055 3.359,14.493C7.312,11.425 10.191,11.754 10.602,11.823C11.06,11.9 11.241,12.303 11.241,12.582V15.719L16.728,10.002L11.241,4.281V6.53Z"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    file: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 2.5h6l4 4V17.5H5z" stroke-linejoin="round"/><path d="M11 2.5v4h4" stroke-linejoin="round"/><path d="M7.25 10h5.5M7.25 12.75h5.5" stroke-linecap="round"/></svg>',
     left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9.5 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9.5l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -168,6 +169,58 @@
     )
   }
 
+  function attachmentExtension(name) {
+    var value = String(name || '')
+    var dot = value.lastIndexOf('.')
+    return dot >= 0 ? value.slice(dot + 1).toUpperCase().slice(0, 4) : 'FILE'
+  }
+
+  /** 用户消息里的图片和文件，位于文字气泡上方；纯附件消息不生成空气泡。 */
+  function userAttachmentsHtml(m) {
+    var items = m.attachments || []
+    if (!items.length) return ''
+    var hasDocument = false
+    for (var d = 0; d < items.length; d++) {
+      if (!items[d].isImage) {
+        hasDocument = true
+        break
+      }
+    }
+    var parts = []
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i] || {}
+      var name = escapeHtml(item.name || '附件')
+      var ext = attachmentExtension(item.name)
+      if (item.isImage) {
+        var img = item.imageUrl
+          ? '<img src="' + escapeHtml(item.imageUrl) + '" alt="' + name +
+            '" loading="lazy" onerror="this.style.display=\'none\'">'
+          : ''
+        parts.push(
+          '<div class="user-file-image" title="' + name + '">' +
+            '<span class="user-file-fallback">' + escapeHtml(ext) + '</span>' +
+            img +
+          '</div>'
+        )
+      } else {
+        var size = item.sizeLabel
+          ? '<span class="user-file-size">' + escapeHtml(item.sizeLabel) + '</span>'
+          : ''
+        parts.push(
+          '<div class="user-file-card" title="' + name + '">' +
+            '<span class="user-file-icon"><b>' + escapeHtml(ext) + '</b>' + ICONS.file + '</span>' +
+            '<span class="user-file-meta"><span class="user-file-name">' + name + '</span>' + size + '</span>' +
+          '</div>'
+        )
+      }
+    }
+    return (
+      '<div class="user-files' + (hasDocument ? ' has-doc' : '') + '">' +
+      parts.join('') +
+      '</div>'
+    )
+  }
+
   function renderMessage(m, sessionTokens) {
     var id = escapeHtml(m.id)
     if (m.role === 'user') {
@@ -180,8 +233,13 @@
           '<span class="chev' + (m.branchIndex >= m.branchCount ? ' disabled' : '') + '" data-action="branch-next">' + ICONS.right + '</span>' +
           '</div>'
       }
+      var bubble = m.text
+        ? '<div class="bubble">' + escapeHtml(m.text) + '</div>'
+        : ''
       return (
-        '<div class="msg user" data-id="' + id + '"><div class="bubble">' + escapeHtml(m.text) + '</div>' +
+        '<div class="msg user" data-id="' + id + '">' +
+        userAttachmentsHtml(m) +
+        bubble +
         userBranch + '</div>'
       )
     }

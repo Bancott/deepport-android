@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -15,7 +16,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.MimeTypeMap
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -36,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.bancott.deepport.ui.chat.MessageUi
 import io.github.bancott.deepport.ui.theme.DsDarkColors
@@ -49,6 +54,9 @@ import kotlinx.coroutines.flow.conflate
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileInputStream
 import kotlin.math.abs
 
 /**
@@ -86,6 +94,7 @@ fun WebChatList(
     scrollToTopTick: Int = 0,
 ) {
     val colors = DsTheme.colors
+    val context = LocalContext.current.applicationContext
     // 就绪状态由 WebView 自己持久记录（不是一次性的 onReady 事件）：
     // 进程被杀后重新打开时，页面往往在组合之前就加载完了，事件式的 ready 会永远收不到。
     val ready by ChatWeb.pageReady.collectAsState()
@@ -137,7 +146,7 @@ fun WebChatList(
         "window.setTheme({fs:$fontScale,bg:'$bg',fg:'$fg',fg2:'$fg2',outline:'$outline',link:'$link',codeBg:'$codeBg',bubble:'$bubble',surface2:'$surface2',codeBlock:'$codeBlock',codeBanner:'$codeBanner',inlineCode:'$inlineCode',dark:$dark})"
     }
 
-    val payload = remember(messages, sessionTokens, fontScale) {
+    val payload = remember(messages, sessionTokens, fontScale, context) {
         val arr = JSONArray()
         messages.forEach { m ->
             arr.put(
@@ -172,6 +181,29 @@ fun WebChatList(
                     put("branchCount", m.branchCount)
                     put("finishReason", m.finishReason ?: "")
                     put("errorHint", "")
+                    put(
+                        "attachments",
+                        JSONArray().apply {
+                            m.attachments.forEach { attachment ->
+                                put(
+                                    JSONObject().apply {
+                                        put("id", attachment.id)
+                                        put("name", attachment.displayName)
+                                        put("isImage", attachment.isImage)
+                                        put("sizeLabel", attachment.sizeLabel)
+                                        put(
+                                            "imageUrl",
+                                            if (attachment.isImage) {
+                                                attachmentImageUrl(context, attachment.path)
+                                            } else {
+                                                ""
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                    )
                     m.usage?.let { u ->
                         put(
                             "usage",
@@ -528,6 +560,44 @@ private fun hex(argb: Int): String {
     return String.format("#%02X%02X%02X", r, g, b)
 }
 
+private const val ATTACHMENT_HOST = "deepport.local"
+private const val ATTACHMENT_PATH = "/attachment"
+
+/** WebView 不直接暴露 file:// 私有路径，由本地拦截器按受控 URL 流式读取。 */
+private fun attachmentImageUrl(context: Context, path: String?): String {
+    if (path.isNullOrBlank()) return ""
+    return Uri.Builder()
+        .scheme("https")
+        .authority(ATTACHMENT_HOST)
+        .path(ATTACHMENT_PATH)
+        .appendQueryParameter("path", path)
+        .build()
+        .toString()
+}
+
+private fun attachmentResponse(context: Context, path: String?): WebResourceResponse {
+    val root = File(context.filesDir, "attachments").canonicalFile
+    val file = path?.let { runCatching { File(it).canonicalFile }.getOrNull() }
+    if (
+        file == null ||
+        !file.path.startsWith(root.path + File.separator) ||
+        !file.isFile
+    ) {
+        return WebResourceResponse(
+            "text/plain",
+            "utf-8",
+            404,
+            "Not Found",
+            emptyMap(),
+            ByteArrayInputStream(ByteArray(0)),
+        )
+    }
+    val mime = MimeTypeMap.getSingleton()
+        .getMimeTypeFromExtension(file.extension.lowercase())
+        ?: "application/octet-stream"
+    return WebResourceResponse(mime, null, FileInputStream(file))
+}
+
 /** 网页 → 原生的可变回调集合：字段由组合在主线程写、JS 线程读，所以都加 @Volatile */
 internal class ChatWebHost {
     @Volatile
@@ -623,6 +693,17 @@ internal object ChatWeb {
             }
         }
         webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?,
+            ): WebResourceResponse? {
+                val url = request?.url
+                if (url?.host == ATTACHMENT_HOST && url.path == ATTACHMENT_PATH) {
+                    return attachmentResponse(context, url.getQueryParameter("path"))
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                 pageLoaded = false
                 ChatWeb.resetReady()
