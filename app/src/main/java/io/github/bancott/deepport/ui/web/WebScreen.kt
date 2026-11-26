@@ -317,8 +317,9 @@ fun WebScreen(
                     settings.apply {
                         javaScriptEnabled = true
                         domStorageEnabled = true
-                        // 充值页的二维码/收银台常以新窗口（target=_blank）打开，必须允许弹窗
-                        setSupportMultipleWindows(true)
+                        // 不支持多窗口：window.open / target=_blank 会直接在当前 WebView 里打开。
+                        // 之前开着多窗口 + 探针拦截，导致控制台的「用户设置」这类新窗口点了没反应。
+                        setSupportMultipleWindows(false)
                         javaScriptCanOpenWindowsAutomatically = true
                         // 设置里的"字体大小"只作用于 App 自身，别让系统字体缩放把网页排版撑乱
                         textZoom = 100
