@@ -18,7 +18,7 @@ data class DrawerUiState(
     val groups: List<ConversationGroup> = emptyList(),
     val multiSelect: Boolean = false,
     val selectedIds: Set<String> = emptySet(),
-    val userName: String = "Li .chu .kun",
+    val userName: String = "",
     /** 充值页登录后抓到的头像地址；空串表示未登录 */
     val avatarUrl: String = "",
     val query: String = "",

@@ -25,6 +25,8 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import io.github.bancott.deepport.ui.common.CircleIconButton
 import io.github.bancott.deepport.ui.common.SvgIcon
+import io.github.bancott.deepport.ui.common.UserAvatar
 import io.github.bancott.deepport.R
 import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
@@ -218,28 +222,68 @@ fun AccountScreen(
     userName: String,
     userAvatar: String,
     onBack: () -> Unit,
+    onLogin: () -> Unit,
 ) {
     val colors = DsTheme.colors
     val loggedIn = userName.isNotBlank() || userAvatar.isNotBlank()
     SettingsSubPage("账号管理", onBack) {
         SectionLabel("账户")
         Card {
-            RowItem(
-                title = "当前账号",
-                value = if (loggedIn) userName.ifBlank { "已登录" } else "未登录",
-                leading = {
-                    SvgIcon(
-                        R.drawable.ic_user_regular,
-                        tint = colors.textPrimary,
-                        size = 22.dp,
+            Column(Modifier.padding(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    UserAvatar(
+                        userName = userName,
+                        avatarUrl = userAvatar,
+                        size = 54.dp,
                     )
-                },
-                showChevron = false,
-            )
-            Divider()
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = if (loggedIn) userName.ifBlank { "已登录" } else "未登录",
+                            style = DsText.label.copy(fontSize = 17.sp),
+                            color = if (loggedIn) colors.textPrimary else colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = if (loggedIn) {
+                                "账号名称与头像已同步到历史界面"
+                            } else {
+                                "登录后会在 App 内显示账号，并同步到历史界面"
+                            },
+                            style = DsText.caption.copy(fontSize = 13.sp, lineHeight = 19.sp),
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = onLogin,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary,
+                    ),
+                ) {
+                    Text(
+                        text = if (loggedIn) "重新登录" else "登录",
+                        style = DsText.button.copy(fontSize = 16.sp),
+                    )
+                }
+            }
+        }
+        SectionLabel("账号信息")
+        Card {
             RowItem(
                 title = "账号体系",
-                value = "本地复刻版",
+                value = "DeepSeek 官方",
                 leading = {
                     SvgIcon(
                         R.drawable.ic_info_outline,
@@ -249,10 +293,23 @@ fun AccountScreen(
                 },
                 showChevron = false,
             )
+            Divider()
+            RowItem(
+                title = "历史界面",
+                value = if (loggedIn) "已同步" else "未同步",
+                leading = {
+                    SvgIcon(
+                        R.drawable.ic_user_regular,
+                        tint = colors.textPrimary,
+                        size = 22.dp,
+                    )
+                },
+                showChevron = false,
+            )
         }
         Caption(
-            "这个复刻版不接入官方账号体系，也没有手机号/微信登录。" +
-                "这里只显示官方充值页登录后缓存的昵称，未登录时不会伪造账号信息。",
+            "登录在 App 内的 DeepSeek 官方开放平台页面完成。" +
+                "账号名称与头像仅用于本机账号展示和历史界面，不会额外上传到第三方。",
         )
     }
 }

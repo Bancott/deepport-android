@@ -415,7 +415,10 @@ private fun App(isDark: Boolean) {
                 url = url,
                 title = title,
                 onBack = { webTarget = null },
-                onUserInfo = { n, a -> vm.updateUserInfo(n, a) },
+                onUserInfo = { n, a ->
+                    vm.updateUserInfo(n, a)
+                    refreshDrawer()
+                },
             )
         }
         return
@@ -487,6 +490,9 @@ private fun App(isDark: Boolean) {
             userName = store.userName,
             userAvatar = store.userAvatar,
             onBack = { navBack() },
+            onLogin = {
+                webTarget = "https://platform.deepseek.com/sign_in" to "登录 DeepSeek"
+            },
         )
 
         Screen.Data -> {

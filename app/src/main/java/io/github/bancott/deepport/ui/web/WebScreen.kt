@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,71 @@ import io.github.bancott.deepport.ui.common.CircleIconButton
 import io.github.bancott.deepport.ui.common.SvgIcon
 import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
+
+/**
+ * 页面登录后只注入一次观察器。DOM 变化后延迟读取，兼容登录页整页跳转和 React 路由切换，
+ * 同时避免高频 setInterval 在 WebView 生命周期内持续占用资源。
+ */
+private val ProfileUserScript = """
+(function () {
+  function readProfile() {
+    try {
+      var link = null;
+      var anchors = document.querySelectorAll('a[href]');
+      for (var i = 0; i < anchors.length; i++) {
+        var href = anchors[i].getAttribute('href') || '';
+        if (href === '/profile' || href.slice(-8) === '/profile') {
+          link = anchors[i];
+          break;
+        }
+      }
+      var img = link ? link.querySelector('img') : null;
+      if (!img) img = document.querySelector('.ds-avatar img');
+      if (!img) img = document.querySelector('[class*=avatar] img, img[class*=avatar]');
+
+      var name = '';
+      var nameNode = link ? link.querySelector('[class*=name], span') : null;
+      if (!nameNode) {
+        nameNode = document.querySelector(
+          '[class*=userName], [class*=username], [class*=accountName], [class*=account-name]'
+        );
+      }
+      if (nameNode) name = (nameNode.innerText || '').trim();
+
+      var avatar = img ? (img.currentSrc || img.src || '') : '';
+      if ((name || avatar) && window.DSBridge) {
+        var payload = JSON.stringify({ avatar: avatar, name: name });
+        if (payload !== window.__dsLastProfile) {
+          window.__dsLastProfile = payload;
+          DSBridge.post(payload);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function scheduleProfile() {
+    if (window.__dsProfilePending) return;
+    window.__dsProfilePending = true;
+    setTimeout(function () {
+      window.__dsProfilePending = false;
+      readProfile();
+    }, 250);
+  }
+
+  window.__dsReadProfile = readProfile;
+  if (!window.__dsProfileObserver && window.MutationObserver && document.documentElement) {
+    window.__dsProfileObserver = new MutationObserver(scheduleProfile);
+    window.__dsProfileObserver.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['href', 'src']
+    });
+  }
+  readProfile();
+  setTimeout(readProfile, 900);
+})()
+""".trimIndent()
 
 /**
  * 内置网页容器：服务协议、帮助与反馈、DeepSeek 官方充值都走这里。
@@ -249,19 +315,8 @@ fun WebScreen(
                                     "inputs:[].map.call(document.querySelectorAll('input'),function(e){return e.type+'|'+getComputedStyle(e).direction+'|'+getComputedStyle(e).textAlign+'|'+getComputedStyle(e).unicodeBidi})};" +
                                     "return JSON.stringify(o)})()",
                             ) { r -> android.util.Log.i("WebProbe", "dir=$r") }
-                            // 登录态回传：昵称和头像都在 <a href="/profile"> 里，
-                            // 头像取 img.src，昵称取同一节点下的 span 文本（不是脱敏手机号）
-                            view?.evaluateJavascript(
-                                "(function(){setTimeout(function(){try{" +
-                                    "var link=document.querySelector('a[href=\"/profile\"]');" +
-                                    "var img=link?link.querySelector('img'):document.querySelector('.ds-avatar img');" +
-                                    "var sp=link?link.querySelector('span'):null;" +
-                                    "var name=sp?(sp.innerText||'').trim():'';" +
-                                    "if(window.DSBridge&&(name||img)){DSBridge.post(JSON.stringify({" +
-                                    "avatar:img?img.src:'',name:name}))}" +
-                                    "}catch(e){}},1800)})()",
-                                null,
-                            )
+                            // 登录态回传：监听 React 路由/DOM 变化，昵称和头像变化后立即同步原生。
+                            view?.evaluateJavascript(ProfileUserScript, null)
                         }
 
                         override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
@@ -336,5 +391,16 @@ fun WebScreen(
             },
             update = { view -> webViewRef.value = view },
         )
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webViewRef.value?.apply {
+                stopLoading()
+                removeJavascriptInterface("DSBridge")
+                destroy()
+            }
+            webViewRef.value = null
+        }
     }
 }

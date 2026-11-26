@@ -71,7 +71,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.core.spring
@@ -94,7 +93,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,6 +101,7 @@ import androidx.compose.ui.unit.sp
 import io.github.bancott.deepport.R
 import io.github.bancott.deepport.ui.common.CircleIconButton
 import io.github.bancott.deepport.ui.common.SvgIcon
+import io.github.bancott.deepport.ui.common.UserAvatar
 import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsDarkColors
 import io.github.bancott.deepport.ui.theme.DsTheme
@@ -920,27 +919,14 @@ private fun DrawerFooter(name: String, avatarUrl: String, onClick: () -> Unit) {
             .padding(start = 16.dp, end = FooterDotsEnd),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(if (loggedIn) colors.surface3 else colors.outline.copy(alpha = 0.5f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (avatarUrl.isNotBlank()) {
-                RemoteAvatar(avatarUrl, 40.dp)
-            } else {
-                Icon(
-                    painter = painterResource(R.drawable.ic_deepseek_whale),
-                    contentDescription = null,
-                    tint = if (loggedIn) colors.primary else colors.textTertiary,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
+        UserAvatar(
+            userName = name,
+            avatarUrl = avatarUrl,
+            size = 40.dp,
+        )
         Spacer(Modifier.width(12.dp))
         Text(
-            text = if (name.isBlank()) "未登录" else name,
+            text = if (!loggedIn) "未登录" else name.ifBlank { "已登录" },
             style = DsText.label,
             color = if (loggedIn) colors.textPrimary else colors.textTertiary,
             maxLines = 1,
@@ -951,32 +937,6 @@ private fun DrawerFooter(name: String, avatarUrl: String, onClick: () -> Unit) {
     }
 }
 
-
-/** 极简网络头像：不引图片库，直接拉一次位图并缓存 */
-@Composable
-private fun RemoteAvatar(url: String, size: androidx.compose.ui.unit.Dp) {
-    var bmp by remember(url) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    androidx.compose.runtime.LaunchedEffect(url) {
-        bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                c.connectTimeout = 4000
-                c.readTimeout = 4000
-                android.graphics.BitmapFactory.decodeStream(c.inputStream)
-                    ?.asImageBitmap()
-            }.getOrNull()
-        }
-    }
-    val b = bmp
-    if (b != null) {
-        androidx.compose.foundation.Image(
-            bitmap = b,
-            contentDescription = null,
-            modifier = Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape),
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-        )
-    }
-}
 
 /** 头部槽位固定高度：普通头（8 + 42）与多选头同高 */
 private val HeaderSlotHeight = 50.dp
