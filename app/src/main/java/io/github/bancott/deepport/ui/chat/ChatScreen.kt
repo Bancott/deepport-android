@@ -54,6 +54,7 @@ import io.github.bancott.deepport.ui.common.CircleIconButton
 import io.github.bancott.deepport.ui.common.DeepSeekTopBar
 import io.github.bancott.deepport.ui.common.NewChatGlyph
 import io.github.bancott.deepport.ui.common.SpeakerGlyph
+import io.github.bancott.deepport.ui.common.SvgIcon
 import io.github.bancott.deepport.ui.common.SpeakerWaveGlyph
 import io.github.bancott.deepport.ui.theme.DeepSeekTheme
 import io.github.bancott.deepport.ui.theme.DsText
@@ -77,6 +78,8 @@ fun ChatScreen(
     onToggleSpeechOutput: () -> Unit = {},
     /** 朗读中再点顶栏按钮：立即停止朗读 */
     onStopSpeaking: () -> Unit = {},
+    /** 切到 DSH 远程模式 */
+    onToggleDsh: () -> Unit = {},
     onTextChange: (String) -> Unit = {},
     onToggleDeepThinking: () -> Unit = {},
     onToggleSmartSearch: () -> Unit = {},
@@ -228,7 +231,18 @@ fun ChatScreen(
                         )
                     }
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(2.dp))
+                CircleIconButton(
+                    contentDescription = "切换到 DSH 远程",
+                    onClick = onToggleDsh,
+                ) {
+                    SvgIcon(
+                        R.drawable.ic_redirect_regular,
+                        tint = colors.textPrimary,
+                        size = 22.dp,
+                    )
+                }
+                Spacer(Modifier.width(2.dp))
                 CircleIconButton(
                     contentDescription = "新建对话",
                     onClick = {
