@@ -55,7 +55,9 @@ html, body.list-page {
 .msg.user .bubble-shell.is-long:not(.expanded) .bubble {
   max-height: 11rem;
   overflow: hidden;
-  padding-bottom: 10px;
+}
+.msg.user .bubble-shell.is-long .bubble {
+  padding-bottom: 36px;
 }
 .msg.user .bubble-shell.is-long:not(.expanded)::after {
   content: '';
@@ -99,11 +101,6 @@ html, body.list-page {
 .msg.user .bubble-shell.expanded .bubble-toggle svg {
   transform: rotate(180deg);
 }
-.msg.user .bubble-shell.expanded .bubble-toggle {
-  margin-top: 6px;
-  position: static;
-}
-
 /* 用户消息附件：图片缩略图与文件卡片，始终位于提示词气泡上方 */
 .msg.user .user-files {
   display: flex;
