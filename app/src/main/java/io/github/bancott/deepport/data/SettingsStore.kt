@@ -26,6 +26,12 @@ class SettingsStore private constructor(context: Context) {
     var themeMode by mutableStateOf(prefs.getString(KEY_THEME, "system").orEmpty())
         private set
 
+    /** 应用内语言标签；system 表示跟随系统 */
+    var language by mutableStateOf(
+        AppLocale.normalizeTag(prefs.getString(KEY_LANGUAGE, AppLocale.SYSTEM)),
+    )
+        private set
+
     /** 字体缩放：0 = 跟随系统 */
     var fontScale by mutableStateOf(prefs.getFloat(KEY_FONT, 0f))
         private set
@@ -90,6 +96,12 @@ class SettingsStore private constructor(context: Context) {
     fun updateThemeMode(value: String) {
         themeMode = value
         prefs.edit().putString(KEY_THEME, value).apply()
+    }
+
+    fun updateLanguage(value: String) {
+        val normalized = AppLocale.normalizeTag(value)
+        language = normalized
+        prefs.edit().putString(KEY_LANGUAGE, normalized).apply()
     }
 
     fun updateFontScale(value: Float) {
@@ -172,6 +184,7 @@ class SettingsStore private constructor(context: Context) {
         private const val KEY_BASE = "base_url"
         private const val KEY_MODEL = "model"
         private const val KEY_THEME = "theme_mode"
+        private const val KEY_LANGUAGE = "language"
         private const val KEY_FONT = "font_scale"
         private const val KEY_AUTO_COLLAPSE = "auto_collapse_reasoning"
         private const val KEY_ROLE = "role_definition"

@@ -58,6 +58,7 @@ import io.github.bancott.deepport.ui.theme.DsTheme
 fun SettingsScreen(
     modelLabel: String,
     themeLabel: String = "跟随系统",
+    languageLabel: String = "系统",
     isDarkTheme: Boolean,
     voiceLabel: String = "海星",
     onBack: () -> Unit,
@@ -155,7 +156,12 @@ fun SettingsScreen(
 
             SectionLabel("应用")
             SettingsGroup {
-                SettingsRow(R.drawable.ic_globe_language_regular, "语言", value = "中文（简体中文）", onClick = onLanguage)
+                SettingsRow(
+                    R.drawable.ic_globe_language_regular,
+                    "语言",
+                    value = languageLabel,
+                    onClick = onLanguage,
+                )
                 SettingsRow(
                     iconRes = if (isDarkTheme) R.drawable.ic_moon_regular else R.drawable.ic_sun_regular,
                     title = "外观",

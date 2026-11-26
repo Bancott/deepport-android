@@ -32,17 +32,18 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import io.github.bancott.deepport.data.AppLocale
 import io.github.bancott.deepport.ui.theme.DeepSeekTheme
 import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
 
 val LanguageOptions = listOf(
-    "system" to "系统",
-    "zh-CN" to "中文（简体中文）",
-    "zh-TW" to "中文（繁體中文）",
-    "en" to "English",
-    "ja" to "日本語",
-    "ko" to "한국어",
+    AppLocale.SYSTEM to "系统",
+    AppLocale.SIMPLIFIED_CHINESE to "中文（简体中文）",
+    AppLocale.TRADITIONAL_CHINESE to "中文（繁體中文）",
+    AppLocale.ENGLISH to "English",
+    AppLocale.JAPANESE to "日本語",
+    AppLocale.KOREAN to "한국어",
 )
 
 val AppearanceOptions = listOf(

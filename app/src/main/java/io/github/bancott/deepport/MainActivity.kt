@@ -1,6 +1,8 @@
 ﻿package io.github.bancott.deepport
 
+import android.os.Build
 import android.os.Bundle
+import android.os.LocaleList
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.bancott.deepport.data.AppLocale
 import io.github.bancott.deepport.data.AttachmentStore
 import io.github.bancott.deepport.data.SettingsStore
 import io.github.bancott.deepport.ui.camera.CameraScreen
@@ -90,6 +93,11 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        val language = SettingsStore.get(newBase).language
+        super.attachBaseContext(AppLocale.wrapContext(newBase, language))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -340,9 +348,23 @@ private fun App(isDark: Boolean) {
         SingleChoiceDialog(
             title = "语言",
             options = LanguageOptions,
-            selected = "zh-CN",
+            selected = store.language,
             darkTheme = isDark,
-            onSelect = { showLanguage = false },
+            onSelect = { tag ->
+                val normalized = AppLocale.normalizeTag(tag)
+                store.updateLanguage(normalized)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.getSystemService(android.app.LocaleManager::class.java).applicationLocales =
+                        if (normalized == AppLocale.SYSTEM) {
+                            LocaleList.getEmptyLocaleList()
+                        } else {
+                            LocaleList.forLanguageTags(normalized)
+                        }
+                } else {
+                    (context as? Activity)?.recreate()
+                }
+                showLanguage = false
+            },
             onDismiss = { showLanguage = false },
         )
     }
@@ -544,6 +566,7 @@ private fun App(isDark: Boolean) {
         Screen.Settings -> SettingsScreen(
             modelLabel = store.model.ifBlank { "未配置" },
             themeLabel = AppearanceOptions.firstOrNull { it.first == store.themeMode }?.second ?: "跟随系统",
+            languageLabel = LanguageOptions.firstOrNull { it.first == store.language }?.second ?: "系统",
             // 图标跟“最终生效主题”走，而不是系统深色；system 模式下两者相等，
             // 但用户强制浅色/深色时必须以 store.themeMode 的结果为准。
             isDarkTheme = isDark,
