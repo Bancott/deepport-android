@@ -4,12 +4,14 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Message
-import android.webkit.WebResourceRequest
 import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -230,6 +232,17 @@ fun WebScreen(
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
     // 网页内部还能后退时，返回键优先走历史；历史空了才交给外层关掉页面
     var canGoBack by remember { mutableStateOf(false) }
+    // 弹窗宿主：window.open / target=_blank 的内容放进同尺寸的覆盖层，而不是被吞掉
+    val popupHost = remember { mutableStateOf<FrameLayout?>(null) }
+    var popupOpen by remember { mutableStateOf(false) }
+
+    fun closePopup() {
+        popupHost.value?.let { host ->
+            host.removeAllViews()
+            host.visibility = View.GONE
+        }
+        popupOpen = false
+    }
     // 关闭时整页向下滑出后再移除：不做系统预测性返回那种跟手/缩放，
     // 就是很直接地"往下收走"。
     val scope = rememberCoroutineScope()
@@ -260,6 +273,8 @@ fun WebScreen(
     BackHandler(enabled = !canGoBack) {
         dismiss()
     }
+
+    BackHandler(enabled = popupOpen) { closePopup() }
 
     Column(
         modifier = modifier
@@ -305,7 +320,10 @@ fun WebScreen(
                 .fillMaxSize()
                 .graphicsLayer { alpha = webAlpha },
             factory = { ctx ->
-                WebView(ctx).apply {
+                val root = FrameLayout(ctx)
+                val popupLayer = FrameLayout(ctx).apply { visibility = View.GONE }
+                popupHost.value = popupLayer
+                val main = WebView(ctx).apply {
                     // WebView 首帧默认是白底：深色主题下从设置点进来会先闪一下白，再被网页覆盖。
                     // 把底色设成 App 页面背景，闪白就没了（网页本身是浅色，加载完仍然是白的，但那是内容）。
                     setBackgroundColor(colors.bg.toArgb())
@@ -317,9 +335,8 @@ fun WebScreen(
                     settings.apply {
                         javaScriptEnabled = true
                         domStorageEnabled = true
-                        // 不支持多窗口：window.open / target=_blank 会直接在当前 WebView 里打开。
-                        // 之前开着多窗口 + 探针拦截，导致控制台的「用户设置」这类新窗口点了没反应。
-                        setSupportMultipleWindows(false)
+                        // 允许新窗口：由下面的 onCreateWindow 接到覆盖层里打开
+                        setSupportMultipleWindows(true)
                         javaScriptCanOpenWindowsAutomatically = true
                         // 设置里的"字体大小"只作用于 App 自身，别让系统字体缩放把网页排版撑乱
                         textZoom = 100
@@ -444,23 +461,25 @@ fun WebScreen(
                             resultMsg: Message?,
                         ): Boolean {
                             val ctx = view?.context ?: return false
-                            val probe = WebView(ctx)
-                            probe.webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(
-                                    v: WebView?,
-                                    request: WebResourceRequest?,
-                                ): Boolean {
-                                    request?.url?.toString()?.let { target ->
-                                        if (target.startsWith("http")) view.loadUrl(target)
-                                        else runCatching {
-                                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
-                                        }
+                            val host = popupHost.value ?: return false
+                            val popup = WebView(ctx).apply {
+                                setBackgroundColor(colors.bg.toArgb())
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.javaScriptCanOpenWindowsAutomatically = true
+                                settings.useWideViewPort = true
+                                settings.loadWithOverviewMode = true
+                                webChromeClient = object : WebChromeClient() {
+                                    override fun onCloseWindow(window: WebView?) {
+                                        closePopup()
                                     }
-                                    probe.destroy()
-                                    return true
                                 }
                             }
-                            (resultMsg?.obj as? WebView.WebViewTransport)?.webView = probe
+                            host.removeAllViews()
+                            host.addView(popup, FrameLayout.LayoutParams(-1, -1))
+                            host.visibility = View.VISIBLE
+                            popupOpen = true
+                            (resultMsg?.obj as? WebView.WebViewTransport)?.webView = popup
                             resultMsg?.sendToTarget()
                             return true
                         }
@@ -492,8 +511,16 @@ fun WebScreen(
                     )
                     loadUrl(url)
                 }
+                root.addView(main, FrameLayout.LayoutParams(-1, -1))
+                root.addView(popupLayer, FrameLayout.LayoutParams(-1, -1))
+                webViewRef.value = main
+                root
             },
-            update = { view -> webViewRef.value = view },
+            update = { view ->
+                if (view is FrameLayout) {
+                    webViewRef.value = view.getChildAt(0) as? WebView
+                }
+            },
         )
     }
 
