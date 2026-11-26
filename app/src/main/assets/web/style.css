@@ -10,6 +10,8 @@
   font-family: -apple-system, "Roboto", "Noto Sans CJK SC", system-ui, sans-serif;
   font-size: 1rem;
   line-height: 1.75rem;
+  font-weight: 400;
+  font-synthesis: weight;
   word-break: break-word;
   overflow-wrap: anywhere;
   -webkit-text-size-adjust: 100%;
@@ -18,17 +20,36 @@
 
 .ds-markdown p { margin: 0 0 16px; }
 .ds-markdown p:last-child { margin-bottom: 0; }
-.ds-markdown h1, .ds-markdown h2, .ds-markdown h3,
+.ds-markdown strong, .ds-markdown b {
+  font-weight: 600;
+}
+
+/* 官方 chat-demo：H1-H3 为 700，H4-H6 与正文 strong 为 600。 */
+.ds-markdown h1, .ds-markdown h2, .ds-markdown h3 {
+  color: var(--fg);
+  font-weight: 700;
+}
 .ds-markdown h4, .ds-markdown h5, .ds-markdown h6 {
-  margin: 24px 0 12px;
-  line-height: 1.35;
   color: var(--fg);
   font-weight: 600;
 }
-.ds-markdown h1 { font-size: 1.375rem; }
-.ds-markdown h2 { font-size: 1.25rem; }
-.ds-markdown h3 { font-size: 1.125rem; }
-.ds-markdown h4, .ds-markdown h5, .ds-markdown h6 { font-size: 1.0625rem; }
+.ds-markdown h1, .ds-markdown h2, .ds-markdown h3 {
+  margin: 32px 0 16px;
+}
+.ds-markdown h4, .ds-markdown h5, .ds-markdown h6 {
+  margin: 16px 0;
+}
+.ds-markdown h1 { font-size: 1.5rem; line-height: 2.125rem; }
+.ds-markdown h2 { font-size: 1.375rem; line-height: 2rem; }
+.ds-markdown h3 { font-size: 1.25rem; line-height: 1.875rem; }
+.ds-markdown h4, .ds-markdown h5, .ds-markdown h6 {
+  font-size: 1rem;
+  line-height: 1.75rem;
+}
+.ds-markdown h1 strong, .ds-markdown h2 strong, .ds-markdown h3 strong,
+.ds-markdown h4 strong, .ds-markdown h5 strong, .ds-markdown h6 strong {
+  font-weight: inherit;
+}
 .ds-markdown > :first-child { margin-top: 0; }
 
 .ds-markdown ul, .ds-markdown ol { margin: 0 0 16px; padding-left: 22px; }
@@ -87,11 +108,11 @@
   border-right: 1px solid var(--outline);
   padding: 8px 12px;
   font-size: 0.9375rem;
-  line-height: 1.5rem;
+  line-height: 1.5625rem;
   text-align: left;
   vertical-align: top;
 }
-.ds-markdown th { background: var(--codeBg); font-weight: 600; }
+.ds-markdown th { background: var(--codeBg); font-weight: 500; }
 .ds-markdown tr:last-child td { border-bottom: none; }
 .ds-markdown th:last-child, .ds-markdown td:last-child { border-right: none; }
 

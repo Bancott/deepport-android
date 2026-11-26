@@ -38,8 +38,8 @@ html, body.list-page {
   padding: 10px 16px;
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 1.0625rem;
-  line-height: 1.625rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
   color: var(--fg);
 }
 
@@ -375,7 +375,7 @@ html, body.list-page {
   background: transparent;
   color: var(--fg);
   font-size: 0.875rem;
-  line-height: 20px;
+  line-height: 1.25rem;
   padding: 7px 14px;
   border-radius: 999px;
 }

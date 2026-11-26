@@ -519,8 +519,11 @@ fun FontSizeScreen(
         mutableStateOf(if (found >= 0) found else 2)
     }
     val colors2 = colors
+    val systemScale = LocalContext.current.resources.configuration.fontScale
+    val previewBody = DsText.body.copy(fontSize = 16.sp, lineHeight = 28.sp)
+    val previewBubble = previewBody.copy(lineHeight = 24.sp)
     // 预览区按当前档位缩放，页面其他部分保持 1 倍
-    val previewScale = if (followSystem) 1f else steps[index].first
+    val previewScale = if (followSystem) systemScale else steps[index].first
     // 整页的字号锁成 1 倍：调档时不希望下面的档位卡片一起变大变小，只有上方示例需要缩放
     androidx.compose.runtime.CompositionLocalProvider(
         LocalDensity provides Density(LocalDensity.current.density, 1f),
@@ -567,13 +570,13 @@ fun FontSizeScreen(
                         .background(colors2.bubble)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    Text("预览文字大小", style = DsText.body, color = colors2.textPrimary)
+                    Text("预览文字大小", style = previewBubble, color = colors2.textPrimary)
                 }
             }
             Spacer(Modifier.height(24.dp))
             Text(
                 text = "你可以拖动滑块来调整字体大小。",
-                style = DsText.body,
+                style = previewBody,
                 color = colors2.textPrimary,
             )
             Spacer(Modifier.height(20.dp))
@@ -581,13 +584,13 @@ fun FontSizeScreen(
             // 字号跟随预览缩放，正好让用户看到长文在目标字号下的观感。
             Text(
                 text = "本应用为第三方作品，基于 DeepSeek 开放 API，应用免费但需自备 API Key；请认准官网，勿在其他网站填写密钥。",
-                style = DsText.body,
+                style = previewBody,
                 color = colors2.textPrimary,
             )
             Spacer(Modifier.height(12.dp))
             Text(
                 text = "获取 Key：官网 →「API 开放平台」→「API keys」→ 创建并复制（只显示一次）。充值入口：设置 → DeepSeek 官方充值（浏览器打开）。",
-                style = DsText.body,
+                style = previewBody,
                 color = colors2.textPrimary,
             )
             }
@@ -610,7 +613,10 @@ fun FontSizeScreen(
                         color = colors2.textPrimary,
                         modifier = Modifier.weight(1f),
                     )
-                    GreenSwitch(followSystem) { followSystem = it }
+                    GreenSwitch(followSystem) { enabled ->
+                        followSystem = enabled
+                        onSelect(if (enabled) 0f else steps[index].first)
+                    }
                 }
 
                 Spacer(Modifier.height(18.dp))
