@@ -7,7 +7,6 @@ import io.github.bancott.deepport.data.ApiFile
 import io.github.bancott.deepport.data.ApiMessage
 import io.github.bancott.deepport.data.ChatRepository
 import io.github.bancott.deepport.data.ChatStore
-import io.github.bancott.deepport.data.ConversationSearchEngine
 import io.github.bancott.deepport.data.ConversationStore
 import io.github.bancott.deepport.data.SettingsStore
 import io.github.bancott.deepport.data.StreamEvent
@@ -236,15 +235,38 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     fun search(query: String): List<SearchHit> {
-        return ConversationSearchEngine.search(query, store.loadAll()).map { hit ->
-            val conversation = hit.conversation
-            SearchHit(
-                conversationId = conversation.id,
-                title = conversation.title.ifBlank { "新对话" },
-                group = if (conversation.pinned) "置顶" else conversation.groupLabel,
-                snippet = hit.snippet,
-                titleHit = hit.titleHit,
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val hits = mutableListOf<SearchHit>()
+        store.loadAll().forEach { c ->
+            val titleHit = c.title.contains(q, ignoreCase = true)
+            val matched = c.activeMessages().firstOrNull { m ->
+                m.role == ChatRole.User && m.text.contains(q, ignoreCase = true)
+            } ?: c.activeMessages().firstOrNull { it.text.contains(q, ignoreCase = true) }
+            if (!titleHit && matched == null) return@forEach
+            val snippet = matched?.let { snippetOf(it.text, q) }
+                ?: c.activeMessages().firstOrNull { it.text.isNotBlank() }?.text?.take(60).orEmpty()
+            hits += SearchHit(
+                conversationId = c.id,
+                title = c.title.ifBlank { "新对话" },
+                group = if (c.pinned) "置顶" else c.groupLabel,
+                snippet = snippet,
+                titleHit = titleHit,
             )
+        }
+        return hits.sortedByDescending { it.titleHit }
+    }
+
+    private fun snippetOf(text: String, query: String): String {
+        val flat = text.replace('\n', ' ')
+        val index = flat.indexOf(query, ignoreCase = true)
+        if (index < 0) return flat.take(60)
+        val start = (index - 24).coerceAtLeast(0)
+        val end = (index + query.length + 36).coerceAtMost(flat.length)
+        return buildString {
+            if (start > 0) append('…')
+            append(flat.substring(start, end))
+            if (end < flat.length) append('…')
         }
     }
 
