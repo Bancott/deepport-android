@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -53,7 +55,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.bancott.deepport.ui.common.CircleIconButton
@@ -101,6 +102,7 @@ fun DsInputBar(
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val voiceNoticeVisible = state.mode == InputMode.Voice && !state.transcribing && !editing
     // 点「修改并创建分支」后输入栏自动抬起：请求焦点并唤起键盘
     LaunchedEffect(editing) {
         if (editing) {
@@ -119,20 +121,31 @@ fun DsInputBar(
         border = BorderStroke(1.dp, colors.outline),
     ) {
     Column {
-    // 「修改并创建分支」在输入卡内部，与卡片边界留一点距离（8dp）
+    // 编辑 / 语音模式的顶部状态块：与输入卡边界保持 8dp 内缩
     if (editing) {
         Box(
-            Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp),
+            Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp),
         ) {
             EditingNotice(onCancel = onCancelEdit)
+        }
+    } else if (voiceNoticeVisible) {
+        Box(
+            Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp),
+        ) {
+            VoiceModeNotice(
+                onStart = onVoiceStart,
+                onCancelChange = onVoiceCancelChange,
+                onEnd = onVoiceEnd,
+                onSwitchToText = onToggleMode,
+            )
         }
     }
     Column(
         modifier = Modifier.padding(
             start = 12.dp,
             end = 10.dp,
-            // 编辑态头部块自身带 8dp 上边距，正文与块之间再留 10dp
-            top = if (editing) 10.dp else 16.dp,
+            // 状态块自身带 8dp 上边距，正文与块之间再留 10dp
+            top = if (editing || voiceNoticeVisible) 10.dp else 16.dp,
             bottom = 12.dp,
         ),
     ) {
@@ -161,11 +174,7 @@ fun DsInputBar(
 
             when {
                 state.transcribing -> TranscribingRow()
-                state.mode == InputMode.Voice -> HoldToTalkRow(
-                    onStart = onVoiceStart,
-                    onCancelChange = onVoiceCancelChange,
-                    onEnd = onVoiceEnd,
-                )
+                state.mode == InputMode.Voice -> Spacer(Modifier.height(2.dp))
                 else -> InputTextField(
                     text = state.text,
                     onTextChange = onTextChange,
@@ -230,31 +239,11 @@ private fun SuggestionRow(onPick: (String) -> Unit) {
     }
 }
 
-/**
- * 官方 MessageEditingTip（ChatInputField.kt:482 / thb.java:2326）：
- * 高 42dp、上圆角 24dp（下 4dp）、内距 14/7/9/7，
- * 内容 = 分支图标 + 「修改并创建分支」+ 28dp 圆形取消钮，文字 14sp。
- */
+/** 分支编辑头部：分支图标 + 16sp 标题 + 30dp 圆形关闭钮。 */
 @Composable
 private fun EditingNotice(onCancel: () -> Unit, modifier: Modifier = Modifier) {
     val colors = DsTheme.colors
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(
-                // 曲率以输入卡为准：顶角与卡片同为 28dp
-                RoundedCornerShape(
-                    topStart = DsDimen.InputCornerRadius,
-                    topEnd = DsDimen.InputCornerRadius,
-                    bottomStart = 8.dp,
-                    bottomEnd = 8.dp,
-                ),
-            )
-            .background(colors.primaryContainer)
-            .padding(start = 14.dp, top = 7.dp, end = 9.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    InputModeHeader(modifier = modifier) {
         SvgIcon(
             R.drawable.ic_branch_outline_20,
             tint = colors.primary,
@@ -263,14 +252,15 @@ private fun EditingNotice(onCancel: () -> Unit, modifier: Modifier = Modifier) {
         Spacer(Modifier.width(6.dp))
         Text(
             text = "修改并创建分支",
-            style = DsText.bodyTight.copy(fontSize = 15.sp),
+            style = DsText.bodyTight.copy(fontSize = 16.sp),
             color = colors.primary,
             modifier = Modifier.weight(1f),
         )
         CircleIconButton(
             contentDescription = "取消编辑",
             onClick = onCancel,
-            size = 32.dp,
+            size = 30.dp,
+            containerColor = colors.surface1,
         ) {
             SvgIcon(
                 R.drawable.ic_close_outline_16,
@@ -279,6 +269,92 @@ private fun EditingNotice(onCancel: () -> Unit, modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+/**
+ * 两种输入状态共用同一灰色块：形状、位置、标题字号和右侧 × 保持一致。
+ * 语音标题区域单独接管按住手势，× 仍是独立点击区域。
+ */
+@Composable
+private fun VoiceModeNotice(
+    onStart: () -> Unit,
+    onCancelChange: (Boolean) -> Unit,
+    onEnd: (Boolean) -> Unit,
+    onSwitchToText: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = DsTheme.colors
+    val cancelThreshold = with(LocalDensity.current) { 56.dp.toPx() }
+    InputModeHeader(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = true)
+                        onStart()
+                        var cancel = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            val dragging = change.position.y - down.position.y < -cancelThreshold
+                            if (dragging != cancel) {
+                                cancel = dragging
+                                onCancelChange(cancel)
+                            }
+                            change.consume()
+                        }
+                        onEnd(cancel)
+                    }
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = "按住说话",
+                style = DsText.bodyTight.copy(fontSize = 16.sp),
+                color = colors.textPrimary,
+            )
+        }
+        CircleIconButton(
+            contentDescription = "切换为键盘输入",
+            onClick = onSwitchToText,
+            size = 30.dp,
+            containerColor = colors.surface1,
+        ) {
+            SvgIcon(
+                R.drawable.ic_close_outline_16,
+                tint = colors.textSecondary,
+                size = 16.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun InputModeHeader(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = DsTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(
+                RoundedCornerShape(
+                    topStart = DsDimen.InputCornerRadius,
+                    topEnd = DsDimen.InputCornerRadius,
+                    bottomStart = 8.dp,
+                    bottomEnd = 8.dp,
+                ),
+            )
+            .background(colors.primaryContainer)
+            .padding(start = 14.dp, end = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
 @Composable
@@ -340,56 +416,6 @@ private fun InputTextField(
             }
         },
     )
-}
-
-/**
- * 「按住说话」：按下即开录，手指上滑超过 56dp 进入取消态，松手回调是否取消。
- * 用 awaitEachGesture 手写，避免 detectDragGestures 的长按延迟（官方是按下就录）。
- */
-@Composable
-private fun HoldToTalkRow(
-    onStart: () -> Unit,
-    onCancelChange: (Boolean) -> Unit,
-    onEnd: (Boolean) -> Unit,
-) {
-    val colors = DsTheme.colors
-    val cancelThreshold = with(LocalDensity.current) { 56.dp.toPx() }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(30.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = "按住说话",
-            style = DsText.bodyTight,
-            color = colors.textPrimary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        onStart()
-                        var cancel = false
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            val dragging = change.position.y - down.position.y < -cancelThreshold
-                            if (dragging != cancel) {
-                                cancel = dragging
-                                onCancelChange(cancel)
-                            }
-                            change.consume()
-                        }
-                        onEnd(cancel)
-                    }
-                }
-                .padding(vertical = 4.dp),
-        )
-    }
 }
 
 @Composable
