@@ -56,6 +56,8 @@ import io.github.bancott.deepport.data.AttachmentStore
 import io.github.bancott.deepport.data.SettingsStore
 import io.github.bancott.deepport.ui.camera.CameraScreen
 import io.github.bancott.deepport.BuildConfig
+import io.github.bancott.deepport.ui.common.AppStrings
+import io.github.bancott.deepport.ui.common.LocalAppStrings
 import io.github.bancott.deepport.ui.chat.ChatScreen
 import io.github.bancott.deepport.ui.chat.ChatViewModel
 import io.github.bancott.deepport.ui.chat.ConfirmDialog
@@ -123,13 +125,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            DeepSeekTheme(darkTheme = dark) {
-                val density = LocalDensity.current
-                val scale = if (store.fontScale > 0f) store.fontScale else density.fontScale
-                CompositionLocalProvider(
-                    LocalDensity provides Density(density.density, scale),
-                ) {
-                    App(isDark = dark)
+            val appStrings = remember(store.language, context) {
+                AppStrings.load(context, store.language)
+            }
+            CompositionLocalProvider(LocalAppStrings provides appStrings) {
+                DeepSeekTheme(darkTheme = dark) {
+                    val density = LocalDensity.current
+                    val scale = if (store.fontScale > 0f) store.fontScale else density.fontScale
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(density.density, scale),
+                    ) {
+                        App(isDark = dark)
+                    }
                 }
             }
         }

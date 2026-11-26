@@ -34,6 +34,7 @@ fun CircleIconButton(
     ripple: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val localizedDescription = LocalAppStrings.current.translate(contentDescription)
     Box(
         modifier = modifier
             .size(size)
@@ -42,7 +43,7 @@ fun CircleIconButton(
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
-                onClickLabel = contentDescription,
+                onClickLabel = localizedDescription,
                 indication = if (ripple) {
                     androidx.compose.material3.ripple()
                 } else {
@@ -51,7 +52,7 @@ fun CircleIconButton(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 onClick = onClick,
             )
-            .semantics { this.contentDescription = contentDescription },
+            .semantics { this.contentDescription = localizedDescription },
         contentAlignment = Alignment.Center,
     ) {
         content()

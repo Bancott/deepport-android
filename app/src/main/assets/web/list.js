@@ -3,6 +3,31 @@
   var messages = []
   var stickToBottom = true
   var generating = false
+  var L = {
+    lang: 'zh-CN',
+    thinking: '正在思考',
+    stopped: '已停止',
+    thoughtSeconds: '已思考（用时 %d 秒）',
+    continue: '继续生成',
+    truncated: '回答达到长度上限，已截断',
+    copy: '复制',
+    copied: '已复制',
+    attachment: '附件',
+    backToBottom: '回到底部',
+    networkRetry: '请检查网络后重试',
+    expandPrompt: '展开提示词',
+    collapsePrompt: '收起提示词',
+    sourceCount: '%d 个网页',
+    sessionTokens: ' · 本会话 %s',
+  }
+
+  window.setLocale = function (locale) {
+    if (!locale) return
+    L = Object.assign({}, L, locale)
+    document.documentElement.lang = L.lang || 'zh-CN'
+    var jump = document.getElementById('jumpBottom')
+    if (jump) jump.setAttribute('aria-label', L.backToBottom)
+  }
 
   /** 官方 ReadingBars 的单根条：height/y 同一套 spline、同一个 begin，逐帧严格同步。
       官方是 2 宽 / 2 间距，这里收细到 1.8 / 2.2，配合 18px 画框更精致 */
@@ -63,10 +88,10 @@
     if (!m.reasoning && m.status !== 'reasoning') return ''
     var head =
       m.status === 'reasoning'
-        ? '正在思考'
+        ? L.thinking
         : m.status === 'aborted'
-          ? '已停止'
-          : '已思考（用时 ' + (m.reasoningSeconds || 1) + ' 秒）'
+          ? L.stopped
+          : L.thoughtSeconds.replace('%d', String(m.reasoningSeconds || 1))
     return (
       '<div class="reasoning">' +
       '<div class="reasoning-head ' + (m.reasoningExpanded ? 'open' : '') + '">' +
@@ -99,7 +124,7 @@
     if (m.usage) {
       parts.push(
         '<span class="tokens">↑' + fmt(m.usage.prompt) + ' ↓' + fmt(m.usage.completion) +
-          ' · 本会话 ' + fmt(sessionTokens) + '</span>'
+          L.sessionTokens.replace('%s', fmt(sessionTokens)) + '</span>'
       )
     }
     parts.push('<span class="spacer"></span>')
@@ -128,13 +153,15 @@
       var btn = document.createElement('button')
       btn.className = 'md-code-copy'
       btn.type = 'button'
-      btn.innerHTML = ICONS.copy16 + '<span>复制</span>'
+      btn.innerHTML = ICONS.copy16 + '<span>' + escapeHtml(L.copy) + '</span>'
       ;(function (preEl, button) {
         button.addEventListener('click', function () {
           var text = preEl.innerText.replace(/\n$/, '')
           if (window.AndroidHost && window.AndroidHost.copy) window.AndroidHost.copy(text)
-          button.innerHTML = ICONS.check16 + '<span>已复制</span>'
-          setTimeout(function () { button.innerHTML = ICONS.copy16 + '<span>复制</span>' }, 1200)
+          button.innerHTML = ICONS.check16 + '<span>' + escapeHtml(L.copied) + '</span>'
+          setTimeout(function () {
+            button.innerHTML = ICONS.copy16 + '<span>' + escapeHtml(L.copy) + '</span>'
+          }, 1200)
         })
       })(pre, btn)
       bar.appendChild(label)
@@ -164,7 +191,8 @@
     return (
       '<div class="sources" data-action="sources" role="button">' +
       '<span class="src-group">' + thumbs + '</span>' +
-      '<span class="src-label">' + m.sourcesCount + ' 个网页</span>' +
+      '<span class="src-label">' +
+        escapeHtml(L.sourceCount.replace('%d', String(m.sourcesCount))) + '</span>' +
       '</div>'
     )
   }
@@ -189,7 +217,7 @@
     var parts = []
     for (var i = 0; i < items.length; i++) {
       var item = items[i] || {}
-      var name = escapeHtml(item.name || '附件')
+      var name = escapeHtml(item.name || L.attachment)
       var ext = attachmentExtension(item.name)
       if (item.isImage) {
         var img = item.imageUrl
@@ -237,7 +265,8 @@
         ? '<div class="bubble-shell" data-prompt-id="' + id + '">' +
             '<div class="bubble">' + escapeHtml(m.text) + '</div>' +
             '<button type="button" class="bubble-toggle" data-action="toggle-prompt" ' +
-              'aria-label="展开提示词" aria-expanded="false">' + ICONS.down + '</button>' +
+              'aria-label="' + escapeHtml(L.expandPrompt) + '" aria-expanded="false">' +
+              ICONS.down + '</button>' +
           '</div>'
         : ''
       return (
@@ -250,20 +279,21 @@
     var streaming = m.status === 'streaming' || m.status === 'reasoning'
     var body = ''
     if (m.status === 'failed') {
-      body = '<div class="hint">' + escapeHtml(m.errorHint || '请检查网络后重试') + '</div>'
+      body = '<div class="hint">' + escapeHtml(m.errorHint || L.networkRetry) + '</div>'
     } else if (m.text) {
       body = window.DP ? DP.renderMarkdown(m.text) : escapeHtml(m.text)
     }
     var sources = sourcesHtml(m)
     var hint = ''
     if (m.status === 'completed' && m.finishReason === 'length') {
-      hint = '<div class="hint">回答达到长度上限，已截断</div>'
+      hint = '<div class="hint">' + escapeHtml(L.truncated) + '</div>'
     }
     // 终止后：正文下一行单独放「继续生成」
     var continueRow = ''
     if (m.status === 'aborted') {
       continueRow =
-        '<div class="continue-row"><button type="button" class="continue-btn" data-action="continue">继续生成</button></div>'
+        '<div class="continue-row"><button type="button" class="continue-btn" data-action="continue">' +
+          escapeHtml(L.continue) + '</button></div>'
     }
     return (
       '<div class="msg assistant' + (streaming ? ' streaming' : '') + '" data-id="' + id + '">' +
@@ -311,7 +341,7 @@
       var expanded = !!(isLong && expandedPrompts[id])
       shell.classList.toggle('expanded', expanded)
       toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false')
-      toggle.setAttribute('aria-label', expanded ? '收起提示词' : '展开提示词')
+      toggle.setAttribute('aria-label', expanded ? L.collapsePrompt : L.expandPrompt)
     }
   }
 
@@ -413,6 +443,7 @@
       var payload = typeof json === 'string' ? JSON.parse(json) : json
       // 首帧就按当前档位排：否则会先按 16px 画一遍再跳大，能看见一次抖动
       applyFontScale(payload.fs)
+      window.setLocale(payload.locale)
       messages = payload.messages || []
       generating = !!payload.generating
       document.getElementById('list').dataset.sessionTokens = String(payload.sessionTokens || 0)
@@ -515,7 +546,7 @@
         var promptId = shell.getAttribute('data-prompt-id') || ''
         if (promptId) expandedPrompts[promptId] = expanded
         el.setAttribute('aria-expanded', expanded ? 'true' : 'false')
-        el.setAttribute('aria-label', expanded ? '收起提示词' : '展开提示词')
+        el.setAttribute('aria-label', expanded ? L.collapsePrompt : L.expandPrompt)
         suppressStickOnce = true
         updateOverlays()
         requestAnimationFrame(function () {
@@ -622,7 +653,7 @@
     jump.id = 'jumpBottom'
     jump.className = 'jump-bottom'
     jump.type = 'button'
-    jump.setAttribute('aria-label', '回到底部')
+    jump.setAttribute('aria-label', L.backToBottom)
     // 官方 ic_chevron_down_outline_20 的几何（20 画框、1.5 线宽）
     jump.innerHTML =
       '<svg class="jump-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">' +

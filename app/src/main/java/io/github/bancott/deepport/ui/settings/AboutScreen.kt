@@ -1,4 +1,4 @@
-﻿package io.github.bancott.deepport.ui.settings
+package io.github.bancott.deepport.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -25,7 +25,7 @@ import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import io.github.bancott.deepport.ui.common.AppText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier

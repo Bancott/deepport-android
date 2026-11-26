@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.bancott.deepport.ui.chat.MessageUi
+import io.github.bancott.deepport.ui.common.LocalAppStrings
+import io.github.bancott.deepport.ui.common.AppStrings
 import io.github.bancott.deepport.ui.theme.DsDarkColors
 import io.github.bancott.deepport.ui.theme.DsTheme
 import kotlinx.coroutines.delay
@@ -95,6 +97,7 @@ fun WebChatList(
 ) {
     val colors = DsTheme.colors
     val context = LocalContext.current.applicationContext
+    val appStrings = LocalAppStrings.current
     // 就绪状态由 WebView 自己持久记录（不是一次性的 onReady 事件）：
     // 进程被杀后重新打开时，页面往往在组合之前就加载完了，事件式的 ready 会永远收不到。
     val ready by ChatWeb.pageReady.collectAsState()
@@ -146,7 +149,8 @@ fun WebChatList(
         "window.setTheme({fs:$fontScale,bg:'$bg',fg:'$fg',fg2:'$fg2',outline:'$outline',link:'$link',codeBg:'$codeBg',bubble:'$bubble',surface2:'$surface2',codeBlock:'$codeBlock',codeBanner:'$codeBanner',inlineCode:'$inlineCode',dark:$dark})"
     }
 
-    val payload = remember(messages, sessionTokens, fontScale, context) {
+    val localeJson = remember(appStrings.languageTag) { webLocaleJson(appStrings) }
+    val payload = remember(messages, sessionTokens, fontScale, context, localeJson) {
         val arr = JSONArray()
         messages.forEach { m ->
             arr.put(
@@ -217,6 +221,7 @@ fun WebChatList(
             .put("fs", fontScale.toDouble())
             .put("generating", generating)
             .put("readingId", readingMessageId ?: "")
+            .put("locale", JSONObject(localeJson))
             .toString()
     }
 
@@ -596,6 +601,48 @@ private fun attachmentResponse(context: Context, path: String?): WebResourceResp
         .getMimeTypeFromExtension(file.extension.lowercase())
         ?: "application/octet-stream"
     return WebResourceResponse(mime, null, FileInputStream(file))
+}
+
+private fun webLocaleJson(strings: AppStrings): String {
+    fun text(value: String) = strings.translate(value)
+    val thoughtSeconds = when (strings.languageTag) {
+        AppStrings.ENGLISH -> "Thought for %d sec"
+        AppStrings.TRADITIONAL_CHINESE -> "已思考（用時 %d 秒）"
+        AppStrings.JAPANESE -> "%d 秒考えました"
+        AppStrings.KOREAN -> "%d초 동안 생각함"
+        else -> "已思考（用时 %d 秒）"
+    }
+    val sourceCount = when (strings.languageTag) {
+        AppStrings.ENGLISH -> "%d sources"
+        AppStrings.TRADITIONAL_CHINESE -> "%d 個網頁"
+        AppStrings.JAPANESE -> "%d 件のウェブページ"
+        AppStrings.KOREAN -> "웹페이지 %d개"
+        else -> "%d 个网页"
+    }
+    val sessionTokens = when (strings.languageTag) {
+        AppStrings.ENGLISH -> " · This chat %s"
+        AppStrings.TRADITIONAL_CHINESE -> " · 本對話 %s"
+        AppStrings.JAPANESE -> " · このチャット %s"
+        AppStrings.KOREAN -> " · 이 채팅 %s"
+        else -> " · 本会话 %s"
+    }
+    return JSONObject().apply {
+        put("lang", strings.languageTag)
+        put("thinking", text("正在思考"))
+        put("stopped", text("已停止"))
+        put("thoughtSeconds", thoughtSeconds)
+        put("continue", text("继续生成"))
+        put("truncated", text("回答达到长度上限，已截断"))
+        put("copy", text("复制"))
+        put("copied", text("已复制"))
+        put("attachment", text("附件"))
+        put("backToBottom", text("回到底部"))
+        put("networkRetry", text("请检查网络后重试"))
+        put("expandPrompt", text("展开提示词"))
+        put("collapsePrompt", text("收起提示词"))
+        put("sourceCount", sourceCount)
+        put("sessionTokens", sessionTokens)
+    }.toString()
 }
 
 /** 网页 → 原生的可变回调集合：字段由组合在主线程写、JS 线程读，所以都加 @Volatile */

@@ -1,4 +1,4 @@
-﻿package io.github.bancott.deepport.ui.camera
+package io.github.bancott.deepport.ui.camera
 
 import android.Manifest
 import android.content.Context
@@ -38,7 +38,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material.icons.outlined.FlashOn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import io.github.bancott.deepport.ui.common.AppText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue

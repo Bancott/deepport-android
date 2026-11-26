@@ -1,4 +1,4 @@
-﻿package io.github.bancott.deepport.ui.web
+package io.github.bancott.deepport.ui.web
 
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -27,7 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
+import io.github.bancott.deepport.ui.common.AppText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
