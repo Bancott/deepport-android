@@ -54,8 +54,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.bancott.deepport.data.AppLocale
 import io.github.bancott.deepport.data.AttachmentStore
 import io.github.bancott.deepport.data.SettingsStore
-import io.github.bancott.deepport.data.dsh.DshClient
-import io.github.bancott.deepport.ui.dsh.DshScreen
 import io.github.bancott.deepport.ui.camera.CameraScreen
 import io.github.bancott.deepport.BuildConfig
 import io.github.bancott.deepport.ui.common.AppStrings
@@ -226,9 +224,6 @@ private fun App(isDark: Boolean) {
         }
     }
     var drawer by remember { mutableStateOf(DrawerUiState()) }
-    // DSH 远程模式：顶栏按钮切换，消息区换成 DSH 的 WebView，顶栏/输入栏仍是原生
-    var dshMode by remember { mutableStateOf(false) }
-    val dshClient = remember { DshClient() }
     // 抽屉内的搜索展开层：不换页，只把抽屉原地展开到全屏
     var drawerSearchOpen by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<ConversationUi?>(null) }
@@ -669,17 +664,6 @@ private fun App(isDark: Boolean) {
                 )
             },
         ) {
-            AnimatedContent(
-                targetState = dshMode,
-                transitionSpec = {
-                    (slideInHorizontally(tween(260)) { w -> w } + fadeIn(tween(160))) togetherWith
-                        (slideOutHorizontally(tween(260)) { w -> -w / 4 } + fadeOut(tween(200)))
-                },
-                label = "dshMode",
-            ) { dsh ->
-            if (dsh) {
-                DshScreen(client = dshClient, onExitDsh = { dshMode = false })
-            } else {
             ChatScreen(
                 state = chat,
                 drawerOpen = drawerOpen,
@@ -757,10 +741,7 @@ private fun App(isDark: Boolean) {
                         Toast.makeText(context, "这条回答还没有可分享的正文", Toast.LENGTH_SHORT).show()
                     }
                 },
-                onToggleDsh = { dshMode = true },
             )
-            }
-            }
         }
 
             // 抽屉内搜索层：从抽屉宽度连续展开到全屏，不换页
