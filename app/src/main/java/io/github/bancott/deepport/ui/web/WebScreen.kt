@@ -94,6 +94,48 @@ private val ProfileUserScript = """
       if (!name && img) {
         name = (img.getAttribute('alt') || img.getAttribute('title') || '').trim();
       }
+      // 兜底 4：头像附近的叶子文本（控制台右上角的用户菜单通常是 img + 昵称）
+      if (!name && img) {
+        var el = img;
+        for (var d = 0; d < 4 && el && !name; d++) {
+          el = el.parentElement;
+          if (!el) break;
+          var leaves = el.querySelectorAll('span, div, p, a');
+          for (var k = 0; k < leaves.length; k++) {
+            var leaf = leaves[k];
+            if (leaf.children && leaf.children.length) continue;
+            var t = (leaf.innerText || '').replace(/\s+/g, ' ').trim();
+            if (
+              t &&
+              t.length >= 2 &&
+              t.length <= 40 &&
+              !/登录|注册|控制台|文档|API|充值|退出|设置|帮助/.test(t)
+            ) {
+              name = t;
+              break;
+            }
+          }
+        }
+      }
+      // 兜底 5：localStorage 里缓存的用户信息
+      if (!name) {
+        try {
+          for (var li = 0; li < localStorage.length; li++) {
+            var key = localStorage.key(li) || '';
+            if (!/user|profile|account|auth/i.test(key)) continue;
+            var raw = localStorage.getItem(key);
+            if (!raw || raw.charAt(0) !== '{') continue;
+            var v = JSON.parse(raw);
+            var nn = v.name || v.nickname || v.display_name || v.displayName || '';
+            var aa = v.avatar || v.avatar_url || v.avatarUrl || '';
+            if (nn) {
+              name = String(nn);
+              if (!avatar && aa) avatar = String(aa);
+              break;
+            }
+          }
+        } catch (e) {}
+      }
       if (name.length > 40) name = name.slice(0, 40);
 
       var avatar = img ? (img.currentSrc || img.src || '') : '';
