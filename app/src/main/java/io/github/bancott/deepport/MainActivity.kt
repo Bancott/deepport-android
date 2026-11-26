@@ -568,7 +568,9 @@ private fun App(isDark: Boolean) {
 
         Screen.Settings -> SettingsScreen(
             modelLabel = store.model.ifBlank { "未配置" },
-            accountLabel = store.userName.ifBlank { "未登录" },
+            accountLabel = store.userName.ifBlank {
+                if (store.userAvatar.isNotBlank()) "已登录" else "未登录"
+            },
             themeLabel = AppearanceOptions.firstOrNull { it.first == store.themeMode }?.second ?: "跟随系统",
             languageLabel = LanguageOptions.firstOrNull { it.first == store.language }?.second ?: "系统",
             // 图标跟“最终生效主题”走，而不是系统深色；system 模式下两者相等，
@@ -579,7 +581,13 @@ private fun App(isDark: Boolean) {
             onBack = { navBack() },
             onModel = { navPush(Screen.Model) },
             onAccount = {
-                webTarget = "https://platform.deepseek.com/sign_in" to "登录 DeepSeek"
+                // 已登录就直接进控制台，避免先闪一下登录页
+                val loggedIn = store.userName.isNotBlank() || store.userAvatar.isNotBlank()
+                webTarget = if (loggedIn) {
+                    "https://platform.deepseek.com/usage" to "DeepSeek 控制台"
+                } else {
+                    "https://platform.deepseek.com/sign_in" to "登录 DeepSeek"
+                }
             },
             onData = { navPush(Screen.Data) },
             onPersonalization = { navPush(Screen.Personalization) },

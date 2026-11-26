@@ -107,12 +107,43 @@ private val ProfileUserScript = """
     } catch (e) {}
   }
 
+  // 平台控制台不一定把昵称渲染在 DOM 里，直接问接口（带登录 Cookie）更可靠
+  function readProfileApi() {
+    var urls = ['/api/v0/users/current', '/api/v0/user/current', '/api/v0/users/me'];
+    var i = 0;
+    function post(n, a) {
+      if (!window.DSBridge) return;
+      var payload = JSON.stringify({ avatar: a || '', name: n || '' });
+      if (payload !== window.__dsLastProfile) {
+        window.__dsLastProfile = payload;
+        DSBridge.post(payload);
+      }
+    }
+    function next() {
+      if (i >= urls.length || !window.DSBridge) return;
+      var url = urls[i++];
+      fetch(url, { credentials: 'include', headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j) return next();
+          var d = j.data || j.result || j;
+          var n = d.name || d.display_name || d.nickname || d.username || d.email || d.phone || '';
+          var a = d.avatar || d.avatar_url || d.avatarUrl || '';
+          if (n || a) post(n, a);
+          else next();
+        })
+        .catch(next);
+    }
+    next();
+  }
+
   function scheduleProfile() {
     if (window.__dsProfilePending) return;
     window.__dsProfilePending = true;
     setTimeout(function () {
       window.__dsProfilePending = false;
       readProfile();
+      readProfileApi();
     }, 250);
   }
 
