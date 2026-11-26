@@ -22,7 +22,7 @@ const PORT = Number(arg('port', '17890'))
 const TOKEN = arg('token', '')
 const DSH = arg('dsh', process.platform === 'win32' ? 'dsh.cmd' : 'dsh')
 const PROFILE = arg('profile', 'acp')
-const HOST = arg('host', '0.0.0.0')
+const HOST = arg('host', '::')
 
 if (!TOKEN) {
   console.error('必须提供 --token，例如 --token 123456')
@@ -43,6 +43,12 @@ const server = net.createServer((socket) => {
   rl.on('error', () => {})
   socket.on('end', () => {})
   rl.on('line', (line) => {
+    // 浏览器打开 http://[ipv6]:17890 时给一个纯文本健康检查，方便判断网络是否通
+    if (!authed && /^GET\s/i.test(line)) {
+      socket.write('HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\n\r\nDSH relay ok\n')
+      socket.end()
+      return
+    }
     console.log('[dsh-relay] client line:', line.slice(0, 120))
     if (!authed) {
       let token = ''
