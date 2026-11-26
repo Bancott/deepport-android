@@ -219,6 +219,14 @@ fun WebScreen(
 ) {
     val colors = DsTheme.colors
     var progress by remember { mutableStateOf(0) }
+    // 首帧网页通常是白的：在内容真正可见之前先把它藏起来，露出 App 背景（深色），
+    // 避免"点账号管理先闪一下白"。
+    var contentVisible by remember { mutableStateOf(false) }
+    val webAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (contentVisible) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(120),
+        label = "webAlpha",
+    )
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
     // 网页内部还能后退时，返回键优先走历史；历史空了才交给外层关掉页面
     var canGoBack by remember { mutableStateOf(false) }
@@ -293,7 +301,9 @@ fun WebScreen(
         }
 
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = webAlpha },
             factory = { ctx ->
                 WebView(ctx).apply {
                     // WebView 首帧默认是白底：深色主题下从设置点进来会先闪一下白，再被网页覆盖。
@@ -344,8 +354,13 @@ fun WebScreen(
                         override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean =
                             openExternallyIfNeeded(url)
 
+                        override fun onPageCommitVisible(view: WebView?, url: String?) {
+                            contentVisible = true
+                        }
+
                         override fun onPageFinished(view: WebView?, url: String?) {
                             progress = 100
+                            contentVisible = true
                             canGoBack = view?.canGoBack() == true
                             // 页面是 React 渲染的，输入框拿到焦点后会被组件重新写成 RTL
                             // （dir="auto" 那套逻辑），所以三管齐下：
