@@ -76,10 +76,25 @@ private val ProfileUserScript = """
       var nameNode = link ? link.querySelector('[class*=name], span') : null;
       if (!nameNode) {
         nameNode = document.querySelector(
-          '[class*=userName], [class*=username], [class*=accountName], [class*=account-name]'
+          '[class*=userName], [class*=username], [class*=accountName], [class*=account-name], [class*=nickname], [class*=nickName]'
         );
       }
       if (nameNode) name = (nameNode.innerText || '').trim();
+      // 兜底 1：头像所在的 /profile 链接本身通常就是昵称文本
+      if (!name && link) {
+        name = (link.innerText || '').replace(/\s+/g, ' ').trim();
+      }
+      // 兜底 2：官方的「当前帐户（182******20）」文案
+      if (!name && document.body) {
+        var bodyText = document.body.innerText || '';
+        var m = bodyText.match(/当前帐[户号][（(]([^）)\n]{1,40})[）)]/);
+        if (m) name = m[1].trim();
+      }
+      // 兜底 3：头像的 alt / title
+      if (!name && img) {
+        name = (img.getAttribute('alt') || img.getAttribute('title') || '').trim();
+      }
+      if (name.length > 40) name = name.slice(0, 40);
 
       var avatar = img ? (img.currentSrc || img.src || '') : '';
       if ((name || avatar) && window.DSBridge) {
