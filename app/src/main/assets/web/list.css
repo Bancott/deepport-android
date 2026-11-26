@@ -29,6 +29,7 @@ html, body.list-page {
   padding: 12px 16px 0 72px;
 }
 .msg.user .bubble {
+  box-sizing: border-box;
   max-width: 100%;
   /* 长按弹原生菜单，不走系统选词；否则长按会先起选区、菜单被抢 */
   -webkit-user-select: none;
@@ -41,6 +42,66 @@ html, body.list-page {
   font-size: 1rem;
   line-height: 1.5rem;
   color: var(--fg);
+}
+
+/* 长提示词：先渲染为有限高度的卡片，右下角按钮展开/收起全文 */
+.msg.user .bubble-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 100%;
+}
+.msg.user .bubble-shell.is-long:not(.expanded) .bubble {
+  max-height: 11rem;
+  overflow: hidden;
+  padding-bottom: 10px;
+}
+.msg.user .bubble-shell.is-long:not(.expanded)::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4.5rem;
+  border-radius: 0 0 20px 20px;
+  background: linear-gradient(to bottom, transparent, var(--bubble) 72%);
+  pointer-events: none;
+}
+.msg.user .bubble-toggle {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  z-index: 2;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 50%;
+  background: rgba(24, 24, 27, .72);
+  color: #fff;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.msg.user .bubble-shell.is-long .bubble-toggle {
+  display: inline-flex;
+}
+.msg.user .bubble-toggle svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  transition: transform .16s ease;
+}
+.msg.user .bubble-shell.expanded .bubble-toggle svg {
+  transform: rotate(180deg);
+}
+.msg.user .bubble-shell.expanded .bubble-toggle {
+  margin-top: 6px;
+  position: static;
 }
 
 /* 用户消息附件：图片缩略图与文件卡片，始终位于提示词气泡上方 */

@@ -234,7 +234,11 @@
           '</div>'
       }
       var bubble = m.text
-        ? '<div class="bubble">' + escapeHtml(m.text) + '</div>'
+        ? '<div class="bubble-shell" data-prompt-id="' + id + '">' +
+            '<div class="bubble">' + escapeHtml(m.text) + '</div>' +
+            '<button type="button" class="bubble-toggle" data-action="toggle-prompt" ' +
+              'aria-label="展开提示词" aria-expanded="false">' + ICONS.down + '</button>' +
+          '</div>'
         : ''
       return (
         '<div class="msg user" data-id="' + id + '">' +
@@ -287,6 +291,30 @@
       .replace(/class="reasoning-body show"/g, 'class="reasoning-body"')
   }
 
+  // 长提示词的展开状态只保存在网页侧；增量重绘后按消息 id 恢复。
+  var expandedPrompts = Object.create(null)
+
+  /** 用实际布局高度判断是否超长，避免中英文、换行和字体档位造成固定字数误判。 */
+  function preparePromptCards() {
+    var rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    var collapsedPx = rootPx * 11
+    var shells = document.querySelectorAll('.msg.user .bubble-shell')
+    for (var i = 0; i < shells.length; i++) {
+      var shell = shells[i]
+      var bubble = shell.querySelector('.bubble')
+      var toggle = shell.querySelector('.bubble-toggle')
+      if (!bubble || !toggle) continue
+      var id = shell.getAttribute('data-prompt-id') || ''
+      shell.classList.remove('is-long')
+      var isLong = bubble.scrollHeight > collapsedPx + 1
+      shell.classList.toggle('is-long', isLong)
+      var expanded = !!(isLong && expandedPrompts[id])
+      shell.classList.toggle('expanded', expanded)
+      toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false')
+      toggle.setAttribute('aria-label', expanded ? '收起提示词' : '展开提示词')
+    }
+  }
+
   function buildHtml() {
     var list = document.getElementById('list')
     var sessionTokens = Number(list.dataset.sessionTokens || 0)
@@ -299,6 +327,7 @@
     list.innerHTML = html.join('')
     lastHtml = html
     decorateCodeBlocks()
+    preparePromptCards()
   }
 
   function render() {
@@ -338,6 +367,7 @@
       }
       lastHtml = next
       decorateCodeBlocks()
+      preparePromptCards()
     }
     pendingToggleId = ''
     if (stickToBottom && !suppressStickOnce) list.scrollTop = list.scrollHeight
@@ -478,6 +508,21 @@
       var msg = el.closest('.msg')
       var id = msg && msg.getAttribute('data-id')
       if (!action || !id) return
+      if (action === 'toggle-prompt') {
+        var shell = el.closest('.bubble-shell')
+        if (!shell || !shell.classList.contains('is-long')) return
+        var expanded = shell.classList.toggle('expanded')
+        var promptId = shell.getAttribute('data-prompt-id') || ''
+        if (promptId) expandedPrompts[promptId] = expanded
+        el.setAttribute('aria-expanded', expanded ? 'true' : 'false')
+        el.setAttribute('aria-label', expanded ? '收起提示词' : '展开提示词')
+        suppressStickOnce = true
+        updateOverlays()
+        requestAnimationFrame(function () {
+          el.scrollIntoView({ block: 'nearest' })
+        })
+        return
+      }
       if (window.AndroidHost && window.AndroidHost.messageAction) {
         window.AndroidHost.messageAction(id, action)
       }
@@ -500,6 +545,7 @@
         if (e.touches.length !== 1) return
         var bubble = e.target.closest && e.target.closest('.msg.user')
         if (!bubble) return
+        if (e.target.closest && e.target.closest('.bubble-toggle')) return
         var t = e.touches[0]
         downX = t.clientX
         downY = t.clientY
