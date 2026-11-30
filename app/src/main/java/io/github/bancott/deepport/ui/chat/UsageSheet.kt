@@ -251,7 +251,7 @@ private fun PriceGroup(
     amount: String,
 ) {
     val colors = DsTheme.colors
-    Row(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().height(84.dp)) {
         Column(Modifier.width(104.dp)) {
             Text(
                 text = title,
@@ -278,7 +278,12 @@ private fun PriceGroup(
 @Composable
 private fun PriceLine(label: String, value: String) {
     val colors = DsTheme.colors
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             text = label,
             style = DsText.caption.copy(fontSize = 15.sp, lineHeight = 28.sp),
