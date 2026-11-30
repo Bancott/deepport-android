@@ -846,10 +846,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
 
                     is StreamEvent.Usage -> {
+                        // message_start 带输入与缓存命中，message_delta 只带输出；
+                        // 直接赋值会被后一次 usage 清零，所以逐项取较大值合并。
+                        val prev = usage
                         usage = TokenUsage(
-                            prompt = event.promptTokens,
-                            cacheHit = event.cacheHitTokens,
-                            completion = event.completionTokens,
+                            prompt = maxOf(prev?.prompt ?: 0, event.promptTokens),
+                            cacheHit = maxOf(prev?.cacheHit ?: 0, event.cacheHitTokens),
+                            completion = maxOf(prev?.completion ?: 0, event.completionTokens),
                             reasoning = event.reasoningTokens,
                         )
                     }
