@@ -101,11 +101,8 @@ fun DsInputBar(
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val transcriptionEditVisible =
-        state.mode == InputMode.Text &&
-            state.text.isNotBlank() &&
-            state.transcribedNotice != null &&
-            !editing
+    // 转写提示（成功或失败）统一走头部块样式：失败时文本框是空的，也照样显示
+    val noticeVisible = state.transcribedNotice != null && !editing
     // 点「修改并创建分支」后输入栏自动抬起：请求焦点并唤起键盘
     LaunchedEffect(editing) {
         if (editing) {
@@ -131,7 +128,7 @@ fun DsInputBar(
         ) {
             EditingNotice(onCancel = onCancelEdit)
         }
-    } else if (transcriptionEditVisible) {
+    } else if (noticeVisible) {
         Box(
             Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp),
         ) {
@@ -146,7 +143,7 @@ fun DsInputBar(
             start = 12.dp,
             end = 10.dp,
             // 状态块自身带 4dp 上边距，正文与块之间再留 10dp
-            top = if (editing || transcriptionEditVisible) 10.dp else 16.dp,
+            top = if (editing || noticeVisible) 10.dp else 16.dp,
             bottom = 12.dp,
         ),
     ) {
@@ -156,14 +153,6 @@ fun DsInputBar(
                     items = state.attachments,
                     onRemove = onRemoveAttachment,
                 )
-            }
-
-            state.transcribedNotice?.takeIf { !transcriptionEditVisible }?.let { notice ->
-                TranscribedNotice(
-                    text = notice,
-                    onDismiss = onDismissTranscribedNotice,
-                )
-                Spacer(Modifier.height(8.dp))
             }
 
             // 官方建议词条行：带附件且未输入文字时，文本行上方出现「这是什么 →」等提示 pills
