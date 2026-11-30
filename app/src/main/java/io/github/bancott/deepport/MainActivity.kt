@@ -538,6 +538,8 @@ private fun App(isDark: Boolean) {
             onTemperatureChange = { store.updateTemperature(it) },
             thinkingEffort = store.thinkingEffort,
             onThinkingEffortChange = { store.updateThinkingEffort(it) },
+            contextWindowK = store.contextWindowK,
+            onContextWindowChange = { store.updateContextWindowK(it) },
             darkTheme = isDark,
             onBack = { navBack() },
         )

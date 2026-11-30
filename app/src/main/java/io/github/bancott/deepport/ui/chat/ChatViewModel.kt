@@ -848,6 +848,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     is StreamEvent.Usage -> {
                         usage = TokenUsage(
                             prompt = event.promptTokens,
+                            cacheHit = event.cacheHitTokens,
                             completion = event.completionTokens,
                             reasoning = event.reasoningTokens,
                         )

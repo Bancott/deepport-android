@@ -52,6 +52,10 @@ class SettingsStore private constructor(context: Context) {
     var thinkingEffort by mutableStateOf(prefs.getInt(KEY_THINKING_EFFORT, 1))
         private set
 
+    /** 个性化：上下文窗口（K tokens），只用于用量面板的占用百分比 */
+    var contextWindowK by mutableStateOf(prefs.getInt(KEY_CONTEXT_WINDOW, 1000))
+        private set
+
     var model by mutableStateOf(
         prefs.getString(KEY_MODEL, "").orEmpty(),
     )
@@ -129,6 +133,11 @@ class SettingsStore private constructor(context: Context) {
         prefs.edit().putInt(KEY_THINKING_EFFORT, thinkingEffort).apply()
     }
 
+    fun updateContextWindowK(value: Int) {
+        contextWindowK = value.coerceIn(1, 2000)
+        prefs.edit().putInt(KEY_CONTEXT_WINDOW, contextWindowK).apply()
+    }
+
     /** 思考强度 → thinking.budget_tokens（官方 Anthropic 兼容接口用预算控制推理长度） */
     fun thinkingBudgetTokens(): Int = when (thinkingEffort) {
         0 -> 1024
@@ -190,6 +199,7 @@ class SettingsStore private constructor(context: Context) {
         private const val KEY_ROLE = "role_definition"
         private const val KEY_TEMPERATURE = "temperature"
         private const val KEY_THINKING_EFFORT = "thinking_effort"
+private const val KEY_CONTEXT_WINDOW = "context_window_k"
         private const val KEY_TTS_VOICE = "tts_voice"
     }
 }

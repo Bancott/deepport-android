@@ -35,6 +35,7 @@ class ChatStore(context: Context) {
                             "usage",
                             JSONObject()
                                 .put("prompt", it.prompt)
+                                .put("cacheHit", it.cacheHit)
                                 .put("completion", it.completion)
                                 .put("reasoning", it.reasoning),
                         )
@@ -59,6 +60,7 @@ class ChatStore(context: Context) {
                 val usage = o.optJSONObject("usage")?.let {
                     TokenUsage(
                         prompt = it.optInt("prompt"),
+                        cacheHit = it.optInt("cacheHit"),
                         completion = it.optInt("completion"),
                         reasoning = it.optInt("reasoning"),
                     )

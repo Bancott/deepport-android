@@ -1,0 +1,255 @@
+package io.github.bancott.deepport.ui.chat
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.bancott.deepport.R
+import io.github.bancott.deepport.ui.common.SvgIcon
+import io.github.bancott.deepport.ui.theme.DsText
+import io.github.bancott.deepport.ui.theme.DsTheme
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.DayOfWeek
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+/** 官方文档单价（元 / 百万 tokens），高峰为空闲的两倍 */
+object UsagePricing {
+
+    data class Price(val hit: Double, val miss: Double, val output: Double)
+
+    private val FLASH = Price(hit = 0.04, miss = 2.0, output = 8.0)
+    private val PRO = Price(hit = 0.30, miss = 9.0, output = 27.0)
+
+    /** 北京时间 周一至周五 9:00-12:00、14:00-18:00 为高峰（节假日未单独扣除） */
+    fun isPeak(now: ZonedDateTime = ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))): Boolean {
+        if (now.dayOfWeek == DayOfWeek.SATURDAY || now.dayOfWeek == DayOfWeek.SUNDAY) return false
+        val hour = now.hour
+        return hour in 9..11 || hour in 14..17
+    }
+
+    fun priceFor(model: String, peak: Boolean): Price {
+        val base = if (model.contains("pro", ignoreCase = true)) PRO else FLASH
+        return if (peak) base else Price(base.hit / 2, base.miss / 2, base.output / 2)
+    }
+
+    fun money(value: Double): String =
+        BigDecimal.valueOf(value)
+            .setScale(8, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toPlainString()
+
+    fun priceText(value: Double): String =
+        BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+
+    fun tokens(value: Int): String = String.format(java.util.Locale.US, "%,d", value)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun UsageSheet(
+    message: MessageUi,
+    contextWindowK: Int,
+    model: String,
+    contextTokens: Int,
+    onDismiss: () -> Unit,
+) {
+    val colors = DsTheme.colors
+    val usage = message.usage ?: TokenUsage()
+    val peak = UsagePricing.isPeak()
+    val price = UsagePricing.priceFor(model, peak)
+    val hit = usage.cacheHit
+    val miss = usage.prompt
+    val output = usage.completion
+    val hitCost = hit / 1_000_000.0 * price.hit
+    val missCost = miss / 1_000_000.0 * price.miss
+    val outputCost = output / 1_000_000.0 * price.output
+    val totalCost = hitCost + missCost + outputCost
+    val window = (contextWindowK.coerceAtLeast(1)) * 1000
+    val usedPercent = (contextTokens * 100.0 / window).toInt().coerceIn(0, 100)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.dialog,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(top = 10.dp)
+                    .size(width = 32.dp, height = 4.dp)
+                    .background(colors.outline.copy(alpha = 0.8f), CircleShape),
+            )
+        },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SvgIcon(
+                    R.drawable.ic_usage_outline_20,
+                    tint = colors.textPrimary,
+                    size = 22.dp,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "本轮消耗额度",
+                    style = DsText.bodyTight.copy(fontSize = 17.sp),
+                    color = colors.textPrimary,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = UsagePricing.money(totalCost) + " 元",
+                    style = DsText.bodyTight.copy(fontSize = 26.sp, fontWeight = FontWeight.Medium),
+                    color = colors.textPrimary,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "按「${if (peak) "高峰时段" else "低谷时段"}」价格估算",
+                style = DsText.caption.copy(fontSize = 13.sp),
+                color = colors.textSecondary,
+            )
+            Spacer(Modifier.height(18.dp))
+
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(colors.surface2, RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                PriceGroup(
+                    title = "输入",
+                    subtitle = "缓存命中",
+                    price = "${UsagePricing.priceText(price.hit)} 元 / 百万 tokens",
+                    tokens = hit,
+                    amount = "${UsagePricing.money(hitCost)} 元",
+                )
+                HorizontalDivider(color = colors.outline, thickness = 1.dp)
+                PriceGroup(
+                    title = "输入",
+                    subtitle = "缓存未命中",
+                    price = "${UsagePricing.priceText(price.miss)} 元 / 百万 tokens",
+                    tokens = miss,
+                    amount = "${UsagePricing.money(missCost)} 元",
+                )
+                HorizontalDivider(color = colors.outline, thickness = 1.dp)
+                PriceGroup(
+                    title = "输出",
+                    subtitle = "",
+                    price = "${UsagePricing.priceText(price.output)} 元 / 百万 tokens",
+                    tokens = output,
+                    amount = "${UsagePricing.money(outputCost)} 元",
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(12.dp)
+                        .background(Color.Transparent, CircleShape),
+                ) {
+                    Box(
+                        Modifier
+                            .align(Alignment.Center)
+                            .size(10.dp)
+                            .background(colors.outline, CircleShape)
+                            .padding(2.dp)
+                            .background(colors.dialog, CircleShape),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "截止到本轮，上下文已占用 $usedPercent%",
+                    style = DsText.caption.copy(fontSize = 13.sp),
+                    color = colors.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PriceGroup(
+    title: String,
+    subtitle: String,
+    price: String,
+    tokens: Int,
+    amount: String,
+) {
+    val colors = DsTheme.colors
+    Row(Modifier.fillMaxWidth()) {
+        Column(Modifier.width(92.dp)) {
+            Text(
+                text = title,
+                style = DsText.bodyTight.copy(fontSize = 15.sp),
+                color = colors.textPrimary,
+            )
+            if (subtitle.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = DsText.caption.copy(fontSize = 13.sp),
+                    color = colors.textSecondary,
+                )
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            PriceLine("单价", price)
+            Spacer(Modifier.height(7.dp))
+            PriceLine("用量", UsagePricing.tokens(tokens) + " tokens")
+            Spacer(Modifier.height(7.dp))
+            PriceLine("金额", amount)
+        }
+    }
+}
+
+@Composable
+private fun PriceLine(label: String, value: String) {
+    val colors = DsTheme.colors
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = label,
+            style = DsText.caption.copy(fontSize = 13.sp),
+            color = colors.textSecondary,
+            modifier = Modifier.width(40.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = value,
+            style = DsText.bodyTight.copy(fontSize = 15.sp),
+            color = colors.textPrimary,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}

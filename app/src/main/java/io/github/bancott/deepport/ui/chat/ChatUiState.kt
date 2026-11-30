@@ -37,6 +37,8 @@ enum class MessageStatus {
  */
 data class TokenUsage(
     val prompt: Int = 0,
+    /** 输入里命中缓存的部分（Anthropic usage.cache_read_input_tokens） */
+    val cacheHit: Int = 0,
     val completion: Int = 0,
     val reasoning: Int = 0,
 ) {

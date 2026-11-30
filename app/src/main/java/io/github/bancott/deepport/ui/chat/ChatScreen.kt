@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -143,6 +144,9 @@ fun ChatScreen(
     var sourcesSheet by remember { mutableStateOf<List<SourceItem>?>(null) }
     // 用户消息长按菜单：消息 + 长按点在消息区里的位置（CSS px）
     var userMenu by remember { mutableStateOf<Pair<MessageUi, Offset>?>(null) }
+    var usageTarget by remember { mutableStateOf<MessageUi?>(null) }
+    val context = LocalContext.current
+    val settings = remember { io.github.bancott.deepport.data.SettingsStore.get(context) }
     // 只在键盘"弹起"时收面板。原来写的是 imeBottomPx > 0，键盘收起途中每帧都 > 0，
     // 会把刚点加号打开的面板立刻关掉（表现为"点加号没反应"）。
     var lastImePx by remember { mutableIntStateOf(0) }
@@ -274,6 +278,7 @@ fun ChatScreen(
                                 "reasoning" -> onToggleReasoning(m)
                                 // 回答下方的「N 个网页」：打开原生来源列表
                                 "sources" -> sourcesSheet = m.sources
+                                "usage" -> usageTarget = m
                             }
                         },
                         onUserMessageMenu = { m, x, y -> userMenu = m to Offset(x, y) },
@@ -410,6 +415,19 @@ fun ChatScreen(
                         .padding(horizontal = 18.dp, vertical = 10.dp),
                 )
             }
+        }
+
+        usageTarget?.let { target ->
+            val index = state.messages.indexOfFirst { it.id == target.id }
+            val upto = state.messages.take(if (index >= 0) index + 1 else state.messages.size)
+            val usedTokens = upto.sumOf { (it.usage?.prompt ?: 0) + (it.usage?.cacheHit ?: 0) }
+            UsageSheet(
+                message = target,
+                contextWindowK = settings.contextWindowK,
+                model = settings.model,
+                contextTokens = usedTokens,
+                onDismiss = { usageTarget = null },
+            )
         }
 
         sourcesSheet?.let { list ->

@@ -211,7 +211,10 @@ fun WebChatList(
                     m.usage?.let { u ->
                         put(
                             "usage",
-                            JSONObject().put("prompt", u.prompt).put("completion", u.completion),
+                            JSONObject()
+                                .put("prompt", u.prompt)
+                                .put("cacheHit", u.cacheHit)
+                                .put("completion", u.completion),
                         )
                     }
                 },

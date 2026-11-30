@@ -35,7 +35,7 @@ sealed interface ApiEvent {
     data class Thinking(val delta: String) : ApiEvent
     data class Text(val delta: String) : ApiEvent
     data class Sources(val items: List<SourceItem>) : ApiEvent
-    data class Usage(val input: Int, val output: Int) : ApiEvent
+    data class Usage(val input: Int, val output: Int, val cacheRead: Int = 0) : ApiEvent
     data class Stop(val reason: String) : ApiEvent
     /** message_delta 里下发的会话标题（只在请求带 title 时出现） */
     data class Title(val title: String) : ApiEvent
@@ -249,6 +249,7 @@ class DeepSeekApi {
                             ApiEvent.Usage(
                                 input = it.optInt("input_tokens"),
                                 output = it.optInt("output_tokens"),
+                                cacheRead = it.optInt("cache_read_input_tokens"),
                             )
                         },
                     ),
@@ -263,6 +264,7 @@ class DeepSeekApi {
                     events += ApiEvent.Usage(
                         input = it.optInt("input_tokens"),
                         output = it.optInt("output_tokens"),
+                        cacheRead = it.optInt("cache_read_input_tokens"),
                     )
                 }
                 val delta = obj.optJSONObject("delta")

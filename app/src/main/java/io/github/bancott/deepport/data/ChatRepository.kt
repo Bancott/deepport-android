@@ -10,7 +10,12 @@ import java.io.File
 sealed interface StreamEvent {
     data class Reasoning(val delta: String) : StreamEvent
     data class Content(val delta: String) : StreamEvent
-    data class Usage(val promptTokens: Int, val completionTokens: Int, val reasoningTokens: Int) : StreamEvent
+    data class Usage(
+        val promptTokens: Int,
+        val completionTokens: Int,
+        val reasoningTokens: Int,
+        val cacheHitTokens: Int = 0,
+    ) : StreamEvent
     /** finish_reason，length 表示被输出额度截断 */
     data class Finish(val reason: String) : StreamEvent
     /** 联网搜索来源 */
@@ -61,6 +66,7 @@ class ChatRepository(
                 promptTokens = event.input,
                 completionTokens = event.output,
                 reasoningTokens = 0,
+                cacheHitTokens = event.cacheRead,
             )
             is ApiEvent.Stop -> StreamEvent.Finish(
                 if (event.reason == "max_tokens") "length" else event.reason,

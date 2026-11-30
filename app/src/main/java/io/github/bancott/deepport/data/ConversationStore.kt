@@ -214,6 +214,7 @@ class ConversationStore(context: Context) {
         reasoningSeconds = reasoningSeconds,
         reasoningExpanded = reasoningExpanded,
         usagePrompt = usage?.prompt,
+        usageCacheHit = usage?.cacheHit,
         usageCompletion = usage?.completion,
         usageReasoning = usage?.reasoning,
         attachmentsJson = if (attachments.isEmpty()) null else attachmentsToJson(attachments).toString(),
@@ -236,6 +237,7 @@ class ConversationStore(context: Context) {
             usage = usagePrompt?.let {
                 TokenUsage(
                     prompt = it,
+                    cacheHit = usageCacheHit ?: 0,
                     completion = usageCompletion ?: 0,
                     reasoning = usageReasoning ?: 0,
                 )

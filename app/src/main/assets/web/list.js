@@ -44,6 +44,7 @@
   }
 
   var ICONS = {
+  usage: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +'<path d="M16.3,5.62C16.301,6.12 16.01,6.613 15.457,7.046C14.904,7.48 14.109,7.84 13.151,8.091C12.193,8.341 11.107,8.473 10.001,8.473C8.895,8.473 7.808,8.341 6.85,8.091C5.892,7.841 5.096,7.48 4.543,7.047C3.99,6.613 3.698,6.121 3.698,5.62C3.698,5.119 3.99,4.627 4.543,4.193C5.096,3.759 5.892,3.399 6.85,3.148C7.808,2.898 8.895,2.766 10.001,2.766C11.107,2.766 12.193,2.898 13.151,3.149C14.109,3.399 14.904,3.759 15.457,4.193C16.01,4.627 16.301,5.119 16.3,5.62Z"/>' +'<path d="M3.7,5.594V13.974"/><path d="M16.3,5.594V13.974"/>' +'<path d="M3.7,9.805C3.7,10.636 4.364,11.432 5.545,12.02C6.727,12.607 8.329,12.937 10,12.937C11.671,12.937 13.274,12.607 14.455,12.02C15.636,11.432 16.3,10.636 16.3,9.805"/>' +'<path d="M3.7,13.974C3.7,14.838 4.364,15.668 5.545,16.279C6.727,16.89 8.329,17.234 10,17.234C11.671,17.234 13.274,16.89 14.455,16.279C15.636,15.668 16.3,14.838 16.3,13.974"/></svg>',
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3H6.5A2.5 2.5 0 0 0 4 5.5v6A2.5 2.5 0 0 0 6.5 14"/></svg>',
     // 朗读按钮两态：空闲 = 官方轮廓喇叭；朗读中换四根竖条（官方 ReadingBars 参数）。
     // 竖条高度 14→4→14、1.6s 一轮、相邻条错开 0.4s，SMIL 同时改 height/y，圆角不变形。
@@ -122,10 +123,7 @@
     parts.push('<span class="icon" data-action="speak">' + ICONS.speaker + '</span>')
     parts.push('<span class="icon" data-action="share">' + ICONS.share + '</span>')
     if (m.usage) {
-      parts.push(
-        '<span class="tokens">↑' + fmt(m.usage.prompt) + ' ↓' + fmt(m.usage.completion) +
-          L.sessionTokens.replace('%s', fmt(sessionTokens)) + '</span>'
-      )
+      parts.push('<span class="icon usage" data-action="usage">' + ICONS.usage + '</span>')
     }
     parts.push('<span class="spacer"></span>')
     parts.push('<span class="icon retry" data-action="regenerate">' + ICONS.refresh + '</span>')

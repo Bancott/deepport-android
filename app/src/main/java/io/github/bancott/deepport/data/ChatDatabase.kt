@@ -52,6 +52,7 @@ data class MessageEntity(
     val reasoningSeconds: Int,
     val reasoningExpanded: Boolean,
     val usagePrompt: Int?,
+    val usageCacheHit: Int?,
     val usageCompletion: Int?,
     val usageReasoning: Int?,
     /** 附件 / 来源是变长结构，落成 JSON 列 */
@@ -95,7 +96,7 @@ interface ChatDao {
 
 @Database(
     entities = [ConversationEntity::class, MessageEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class ChatDatabase : RoomDatabase() {
@@ -106,12 +107,19 @@ abstract class ChatDatabase : RoomDatabase() {
         @Volatile
         private var instance: ChatDatabase? = null
 
+        /** v2：消息表补缓存命中 token 列 */
+        private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN usageCacheHit INTEGER")
+            }
+        }
+
         fun get(context: Context): ChatDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,
                 ChatDatabase::class.java,
                 "ds_chat.db",
-            ).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
         }
     }
 }

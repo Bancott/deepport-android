@@ -298,12 +298,17 @@ fun PersonalizationScreen(
     onTemperatureChange: (Float) -> Unit,
     thinkingEffort: Int,
     onThinkingEffortChange: (Int) -> Unit,
+    contextWindowK: Int,
+    onContextWindowChange: (Int) -> Unit,
     darkTheme: Boolean,
     onBack: () -> Unit,
 ) {
     var showRole by remember { mutableStateOf(false) }
     var showTemperature by remember { mutableStateOf(false) }
     var showEffort by remember { mutableStateOf(false) }
+    var showContext by remember { mutableStateOf(false) }
+    val contextOptions = listOf("300" to "300K", "600" to "600K", "900" to "900K", "1000" to "1M")
+    val contextLabel = contextOptions.firstOrNull { it.first == contextWindowK.toString() }?.second ?: "1M"
 
     val role = roleDefinition.trim()
     val roleSummary = when {
@@ -339,6 +344,12 @@ fun PersonalizationScreen(
                 value = effortLabel,
                 onClick = { showEffort = true },
             )
+            Divider()
+            RowItem(
+                title = "上下文窗口",
+                value = contextLabel,
+                onClick = { showContext = true },
+            )
         }
         Caption("温度越高回答越发散；思考强度决定开启深度思考时的推理预算（低 1k / 中 4k / 高 8k）")
 
@@ -367,6 +378,19 @@ fun PersonalizationScreen(
             darkTheme = darkTheme,
             onConfirm = { onTemperatureChange(it); showTemperature = false },
             onDismiss = { showTemperature = false },
+        )
+    }
+    if (showContext) {
+        SingleChoiceDialog(
+            title = "上下文窗口",
+            options = contextOptions,
+            selected = contextWindowK.toString(),
+            darkTheme = darkTheme,
+            onSelect = {
+                onContextWindowChange(it.toIntOrNull() ?: 1000)
+                showContext = false
+            },
+            onDismiss = { showContext = false },
         )
     }
     if (showEffort) {
