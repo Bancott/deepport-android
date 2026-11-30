@@ -418,9 +418,8 @@ fun ChatScreen(
         }
 
         usageTarget?.let { target ->
-            val index = state.messages.indexOfFirst { it.id == target.id }
-            val upto = state.messages.take(if (index >= 0) index + 1 else state.messages.size)
-            val usedTokens = upto.sumOf { (it.usage?.prompt ?: 0) + (it.usage?.cacheHit ?: 0) }
+            // 上下文占用 = 本轮请求的输入总量（未命中 + 命中），不是历史累加
+            val usedTokens = (target.usage?.prompt ?: 0) + (target.usage?.cacheHit ?: 0)
             UsageSheet(
                 message = target,
                 contextWindowK = settings.contextWindowK,
