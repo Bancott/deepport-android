@@ -37,8 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import io.github.bancott.deepport.ui.common.AppText as Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -103,25 +101,6 @@ fun DsInputBar(
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    // 只旁听输入法高度：预绘制里读一次 ime inset，不注册 insets 回调、不改分发。
-    // 高度开始变小的那一帧 = 收起开始，用它只切换占位文案。
-    val rootView = androidx.compose.ui.platform.LocalView.current
-    var imeBottomNow by remember { mutableIntStateOf(0) }
-    var imeHiding by remember { mutableStateOf(false) }
-    DisposableEffect(rootView) {
-        var last = 0
-        val listener = android.view.ViewTreeObserver.OnPreDrawListener {
-            val insets = androidx.core.view.ViewCompat.getRootWindowInsets(rootView)
-            val ime = insets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
-            if (ime < last && last > 0) imeHiding = true
-            if (ime == 0) imeHiding = false
-            if (ime != imeBottomNow) imeBottomNow = ime
-            last = ime
-            true
-        }
-        rootView.viewTreeObserver.addOnPreDrawListener(listener)
-        onDispose { rootView.viewTreeObserver.removeOnPreDrawListener(listener) }
-    }
     // 转写提示（成功或失败）统一走头部块样式：失败时文本框是空的，也照样显示
     val noticeVisible = state.transcribedNotice != null && !editing
     // 点「修改并创建分支」后输入栏自动抬起：请求焦点并唤起键盘
