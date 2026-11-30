@@ -41,6 +41,8 @@ data class TokenUsage(
     val cacheHit: Int = 0,
     val completion: Int = 0,
     val reasoning: Int = 0,
+    /** OCR / 文件解析页数（接口有返回才 >0） */
+    val ocrPages: Int = 0,
 ) {
     val total: Int get() = prompt + completion
 }

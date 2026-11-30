@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.bancott.deepport.R
@@ -100,7 +101,61 @@ fun UsageSheet(
     val hitCost = hit / 1_000_000.0 * price.hit
     val missCost = miss / 1_000_000.0 * price.miss
     val outputCost = output / 1_000_000.0 * price.output
-    val totalCost = hitCost + missCost + outputCost
+    val ocrPages = usage.ocrPages
+    val ocrCost = ocrPages / 1000.0 * 1.5
+    val sections = buildList {
+        if (ocrPages > 0) {
+            add(
+                UsageSection(
+                    title = "OCR",
+                    subtitle = "文件解析",
+                    price = "1.5 元 / 千页",
+                    count = ocrPages,
+                    unit = "页",
+                    amount = UsagePricing.money(ocrCost) + " 元",
+                    cost = ocrCost,
+                ),
+            )
+        }
+        if (hit > 0) {
+            add(
+                UsageSection(
+                    title = "输入",
+                    subtitle = "缓存命中",
+                    price = UsagePricing.priceText(price.hit) + " 元 / 百万 tokens",
+                    count = hit,
+                    unit = "tokens",
+                    amount = UsagePricing.money(hitCost) + " 元",
+                    cost = hitCost,
+                ),
+            )
+        }
+        if (miss > 0) {
+            add(
+                UsageSection(
+                    title = "输入",
+                    subtitle = "缓存未命中",
+                    price = UsagePricing.priceText(price.miss) + " 元 / 百万 tokens",
+                    count = miss,
+                    unit = "tokens",
+                    amount = UsagePricing.money(missCost) + " 元",
+                    cost = missCost,
+                ),
+            )
+        }
+        add(
+            UsageSection(
+                title = "输出",
+                subtitle = "",
+                price = UsagePricing.priceText(price.output) + " 元 / 百万 tokens",
+                count = output,
+                unit = "tokens",
+                amount = UsagePricing.money(outputCost) + " 元",
+                cost = outputCost,
+            ),
+        )
+    }
+    val totalCost = sections.sumOf { it.cost }
     val window = (contextWindowK.coerceAtLeast(1)) * 1000
     val usedPercent = (contextTokens * 100.0 / window).coerceIn(0.0, 100.0)
 
@@ -144,7 +199,7 @@ fun UsageSheet(
                     text = UsagePricing.money(totalCost) + " 元",
                     style = DsText.bodyTight.copy(
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
                     ),
                     color = colors.textPrimary,
@@ -165,37 +220,16 @@ fun UsageSheet(
                     .background(cardColor, RoundedCornerShape(18.dp))
                     .padding(horizontal = 26.dp, vertical = 28.dp),
             ) {
-                PriceGroup(
-                    title = "输入",
-                    subtitle = "缓存命中",
-                    price = "${UsagePricing.priceText(price.hit)} 元 / 百万 tokens",
-                    tokens = hit,
-                    amount = "${UsagePricing.money(hitCost)} 元",
-                )
-                HorizontalDivider(
-                    color = colors.outline,
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(start = 104.dp, top = 16.dp, bottom = 16.dp),
-                )
-                PriceGroup(
-                    title = "输入",
-                    subtitle = "缓存未命中",
-                    price = "${UsagePricing.priceText(price.miss)} 元 / 百万 tokens",
-                    tokens = miss,
-                    amount = "${UsagePricing.money(missCost)} 元",
-                )
-                HorizontalDivider(
-                    color = colors.outline,
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(start = 104.dp, top = 16.dp, bottom = 16.dp),
-                )
-                PriceGroup(
-                    title = "输出",
-                    subtitle = "",
-                    price = "${UsagePricing.priceText(price.output)} 元 / 百万 tokens",
-                    tokens = output,
-                    amount = "${UsagePricing.money(outputCost)} 元",
-                )
+                sections.forEachIndexed { index, section ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            color = colors.outline,
+                            thickness = 1.dp,
+                            modifier = Modifier.padding(start = 104.dp, top = 16.dp, bottom = 16.dp),
+                        )
+                    }
+                    PriceGroup(section)
+                }
             }
 
             Spacer(Modifier.height(20.dp))
@@ -247,35 +281,39 @@ private fun ContextRing(percent: Double, track: Color, accent: Color) {
     }
 }
 
+private data class UsageSection(
+    val title: String,
+    val subtitle: String,
+    val price: String,
+    val count: Int,
+    val unit: String,
+    val amount: String,
+    val cost: Double,
+)
+
 @Composable
-private fun PriceGroup(
-    title: String,
-    subtitle: String,
-    price: String,
-    tokens: Int,
-    amount: String,
-) {
+private fun PriceGroup(section: UsageSection) {
     val colors = DsTheme.colors
     Row(Modifier.fillMaxWidth()) {
         Column(Modifier.width(104.dp)) {
             Text(
-                text = title,
+                text = section.title,
                 style = DsText.bodyTight.copy(fontSize = 15.sp),
                 color = colors.textPrimary,
             )
-            if (subtitle.isNotBlank()) {
+            if (section.subtitle.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = subtitle,
+                    text = section.subtitle,
                     style = DsText.caption.copy(fontSize = 15.sp),
                     color = colors.textSecondary,
                 )
             }
         }
         Column(Modifier.weight(1f)) {
-            PriceLine("单价", price)
-            PriceLine("用量", UsagePricing.tokens(tokens) + " tokens")
-            PriceLine("金额", amount)
+            PriceLine("单价", section.price)
+            PriceLine("用量", UsagePricing.tokens(section.count) + " " + section.unit)
+            PriceLine("金额", section.amount)
         }
     }
 }
@@ -293,9 +331,16 @@ private fun PriceLine(label: String, value: String) {
         Spacer(Modifier.width(12.dp))
         Text(
             text = value,
-            style = DsText.bodyTight.copy(fontSize = 15.sp, lineHeight = 28.sp, fontFamily = FontFamily.Monospace),
+            style = DsText.bodyTight.copy(
+                fontSize = 13.sp,
+                lineHeight = 28.sp,
+                fontFamily = FontFamily.Monospace,
+            ),
             color = colors.textPrimary,
             textAlign = TextAlign.End,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
     }
