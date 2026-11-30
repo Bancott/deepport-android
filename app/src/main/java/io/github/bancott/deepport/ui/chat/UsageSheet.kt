@@ -138,7 +138,7 @@ fun UsageSheet(
                 Text(
                     text = UsagePricing.money(totalCost) + " 元",
                     style = DsText.bodyTight.copy(
-                        fontSize = 25.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Medium,
                         fontFamily = FontFamily.Monospace,
                     ),
@@ -214,8 +214,8 @@ fun UsageSheet(
 /** 上下文占用环：底环 + 按比例画的进度弧（圆头） */
 @Composable
 private fun ContextRing(percent: Double, track: Color, accent: Color) {
-    Canvas(Modifier.size(12.dp)) {
-        val stroke = 1.8.dp.toPx()
+    Canvas(Modifier.size(18.dp)) {
+        val stroke = 3.dp.toPx()
         val inset = stroke / 2
         val arcSize = Size(size.width - stroke, size.height - stroke)
         drawArc(
@@ -251,7 +251,7 @@ private fun PriceGroup(
     amount: String,
 ) {
     val colors = DsTheme.colors
-    Row(Modifier.fillMaxWidth().height(84.dp)) {
+    Row(Modifier.fillMaxWidth()) {
         Column(Modifier.width(104.dp)) {
             Text(
                 text = title,
@@ -278,12 +278,7 @@ private fun PriceGroup(
 @Composable
 private fun PriceLine(label: String, value: String) {
     val colors = DsTheme.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(28.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = label,
             style = DsText.caption.copy(fontSize = 15.sp, lineHeight = 28.sp),
@@ -293,7 +288,7 @@ private fun PriceLine(label: String, value: String) {
         Spacer(Modifier.width(12.dp))
         Text(
             text = value,
-            style = DsText.bodyTight.copy(fontSize = 20.sp, lineHeight = 28.sp, fontFamily = FontFamily.Monospace),
+            style = DsText.bodyTight.copy(fontSize = 15.sp, lineHeight = 28.sp, fontFamily = FontFamily.Monospace),
             color = colors.textPrimary,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
