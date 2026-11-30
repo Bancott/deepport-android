@@ -127,13 +127,13 @@ fun DsInputBar(
     // 编辑状态与“语音识别后转写编辑”共用分支样式头部；普通按住说话保持原样。
     if (editing) {
         Box(
-            Modifier.padding(start = 3.3f.dp, end = 3.3f.dp, top = 3.3f.dp),
+            Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp),
         ) {
             EditingNotice(onCancel = onCancelEdit)
         }
     } else if (transcriptionEditVisible) {
         Box(
-            Modifier.padding(start = 3.3f.dp, end = 3.3f.dp, top = 3.3f.dp),
+            Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp),
         ) {
             TranscribedEditNotice(
                 text = state.transcribedNotice.orEmpty(),
@@ -316,12 +316,12 @@ private fun InputModeHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            // 参考图实测（3.0 px/dp）：高 42dp、顶角 8dp、底角 4dp
-            .height(42.dp)
+            // 等距内缩：卡片圆角 28dp、内缩 4dp，块顶角同心 = 24dp
+            .height(41.dp)
             .clip(
                 RoundedCornerShape(
-                    topStart = 8.dp,
-                    topEnd = 8.dp,
+                    topStart = 24.dp,
+                    topEnd = 24.dp,
                     bottomStart = 4.dp,
                     bottomEnd = 4.dp,
                 ),
