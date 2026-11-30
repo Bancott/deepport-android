@@ -1,11 +1,13 @@
 package io.github.bancott.deepport.ui.chat
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,11 +18,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -77,6 +85,7 @@ fun UsageSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = DsTheme.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val usage = message.usage ?: TokenUsage()
     val peak = UsagePricing.isPeak()
     val price = UsagePricing.priceFor(model, peak)
@@ -88,10 +97,12 @@ fun UsageSheet(
     val outputCost = output / 1_000_000.0 * price.output
     val totalCost = hitCost + missCost + outputCost
     val window = (contextWindowK.coerceAtLeast(1)) * 1000
-    val usedPercent = (contextTokens * 100.0 / window).toInt().coerceIn(0, 100)
+    val usedPercent = (contextTokens * 100.0 / window).coerceIn(0.0, 100.0)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // 关键：内容高于半屏时也一次展开到位，不停在半展开状态
+        sheetState = sheetState,
         containerColor = colors.dialog,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         dragHandle = {
@@ -106,41 +117,44 @@ fun UsageSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SvgIcon(
                     R.drawable.ic_usage_outline_20,
                     tint = colors.textPrimary,
-                    size = 22.dp,
+                    size = 20.dp,
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = "本轮消耗额度",
-                    style = DsText.bodyTight.copy(fontSize = 17.sp),
+                    style = DsText.bodyTight.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium),
                     color = colors.textPrimary,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = UsagePricing.money(totalCost) + " 元",
-                    style = DsText.bodyTight.copy(fontSize = 26.sp, fontWeight = FontWeight.Medium),
+                    style = DsText.bodyTight.copy(
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace,
+                    ),
                     color = colors.textPrimary,
                 )
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = "按「${if (peak) "高峰时段" else "低谷时段"}」价格估算",
-                style = DsText.caption.copy(fontSize = 13.sp),
+                style = DsText.caption.copy(fontSize = 14.sp),
                 color = colors.textSecondary,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
 
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(colors.surface2, RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .background(colors.surface2, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
             ) {
                 PriceGroup(
                     title = "输入",
@@ -149,7 +163,11 @@ fun UsageSheet(
                     tokens = hit,
                     amount = "${UsagePricing.money(hitCost)} 元",
                 )
-                HorizontalDivider(color = colors.outline, thickness = 1.dp)
+                HorizontalDivider(
+                    color = colors.outline,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(start = 104.dp, top = 16.dp, bottom = 16.dp),
+                )
                 PriceGroup(
                     title = "输入",
                     subtitle = "缓存未命中",
@@ -157,7 +175,11 @@ fun UsageSheet(
                     tokens = miss,
                     amount = "${UsagePricing.money(missCost)} 元",
                 )
-                HorizontalDivider(color = colors.outline, thickness = 1.dp)
+                HorizontalDivider(
+                    color = colors.outline,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(start = 104.dp, top = 16.dp, bottom = 16.dp),
+                )
                 PriceGroup(
                     title = "输出",
                     subtitle = "",
@@ -167,33 +189,51 @@ fun UsageSheet(
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier
-                        .size(12.dp)
-                        .background(Color.Transparent, CircleShape),
-                ) {
-                    Box(
-                        Modifier
-                            .align(Alignment.Center)
-                            .size(10.dp)
-                            .background(colors.outline, CircleShape)
-                            .padding(2.dp)
-                            .background(colors.dialog, CircleShape),
-                    )
-                }
-                Spacer(Modifier.width(6.dp))
+                ContextRing(percent = usedPercent, track = colors.outline, accent = colors.textSecondary)
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "截止到本轮，上下文已占用 $usedPercent%",
-                    style = DsText.caption.copy(fontSize = 13.sp),
+                    text = "截止到本轮，上下文已占用 ${usedPercent.toInt()}%",
+                    style = DsText.caption.copy(fontSize = 14.sp),
                     color = colors.textSecondary,
                 )
             }
+        }
+    }
+}
+
+/** 上下文占用环：底环 + 按比例画的进度弧（圆头） */
+@Composable
+private fun ContextRing(percent: Double, track: Color, accent: Color) {
+    Canvas(Modifier.size(14.dp)) {
+        val stroke = 1.8.dp.toPx()
+        val inset = stroke / 2
+        val arcSize = Size(size.width - stroke, size.height - stroke)
+        drawArc(
+            color = track,
+            startAngle = -90f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = arcSize,
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+        val sweep = (percent / 100.0 * 360.0).toFloat().coerceIn(0f, 360f)
+        if (sweep > 0f) {
+            drawArc(
+                color = accent,
+                startAngle = -90f,
+                sweepAngle = sweep,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
         }
     }
 }
@@ -208,14 +248,14 @@ private fun PriceGroup(
 ) {
     val colors = DsTheme.colors
     Row(Modifier.fillMaxWidth()) {
-        Column(Modifier.width(92.dp)) {
+        Column(Modifier.width(104.dp)) {
             Text(
                 text = title,
                 style = DsText.bodyTight.copy(fontSize = 15.sp),
                 color = colors.textPrimary,
             )
             if (subtitle.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = subtitle,
                     style = DsText.caption.copy(fontSize = 13.sp),
@@ -225,9 +265,9 @@ private fun PriceGroup(
         }
         Column(Modifier.weight(1f)) {
             PriceLine("单价", price)
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(10.dp))
             PriceLine("用量", UsagePricing.tokens(tokens) + " tokens")
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(10.dp))
             PriceLine("金额", amount)
         }
     }
@@ -239,14 +279,14 @@ private fun PriceLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = label,
-            style = DsText.caption.copy(fontSize = 13.sp),
+            style = DsText.caption.copy(fontSize = 14.sp),
             color = colors.textSecondary,
-            modifier = Modifier.width(40.dp),
+            modifier = Modifier.width(44.dp),
         )
         Spacer(Modifier.width(12.dp))
         Text(
             text = value,
-            style = DsText.bodyTight.copy(fontSize = 15.sp),
+            style = DsText.bodyTight.copy(fontSize = 15.sp, fontFamily = FontFamily.Monospace),
             color = colors.textPrimary,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
