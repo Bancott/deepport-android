@@ -108,18 +108,21 @@ fun UsageSheet(
         dragHandle = {
             Box(
                 Modifier
-                    .padding(top = 10.dp)
-                    .size(width = 32.dp, height = 4.dp)
-                    .background(colors.outline.copy(alpha = 0.8f), CircleShape),
+                    .padding(top = 6.dp)
+                    .size(width = 36.dp, height = 5.dp)
+                    .background(Color(0xFF5F6064), CircleShape),
             )
         },
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.padding(start = 18.dp, end = 18.dp, top = 28.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 SvgIcon(
                     R.drawable.ic_usage_outline_20,
                     tint = colors.textPrimary,
@@ -128,14 +131,14 @@ fun UsageSheet(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "本轮消耗额度",
-                    style = DsText.bodyTight.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium),
+                    style = DsText.bodyTight.copy(fontSize = 19.sp, fontWeight = FontWeight.Medium),
                     color = colors.textPrimary,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = UsagePricing.money(totalCost) + " 元",
                     style = DsText.bodyTight.copy(
-                        fontSize = 26.sp,
+                        fontSize = 25.sp,
                         fontWeight = FontWeight.Medium,
                         fontFamily = FontFamily.Monospace,
                     ),
@@ -144,6 +147,7 @@ fun UsageSheet(
             }
             Spacer(Modifier.height(8.dp))
             Text(
+                modifier = Modifier.padding(horizontal = 18.dp),
                 text = "按「${if (peak) "高峰时段" else "低谷时段"}」价格估算",
                 style = DsText.caption.copy(fontSize = 14.sp),
                 color = colors.textSecondary,
@@ -154,7 +158,7 @@ fun UsageSheet(
                 Modifier
                     .fillMaxWidth()
                     .background(colors.surface2, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                    .padding(horizontal = 26.dp, vertical = 22.dp),
             ) {
                 PriceGroup(
                     title = "输入",
@@ -210,7 +214,7 @@ fun UsageSheet(
 /** 上下文占用环：底环 + 按比例画的进度弧（圆头） */
 @Composable
 private fun ContextRing(percent: Double, track: Color, accent: Color) {
-    Canvas(Modifier.size(14.dp)) {
+    Canvas(Modifier.size(12.dp)) {
         val stroke = 1.8.dp.toPx()
         val inset = stroke / 2
         val arcSize = Size(size.width - stroke, size.height - stroke)
@@ -258,7 +262,7 @@ private fun PriceGroup(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = subtitle,
-                    style = DsText.caption.copy(fontSize = 13.sp),
+                    style = DsText.caption.copy(fontSize = 15.sp),
                     color = colors.textSecondary,
                 )
             }
@@ -279,14 +283,14 @@ private fun PriceLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = label,
-            style = DsText.caption.copy(fontSize = 14.sp),
+            style = DsText.caption.copy(fontSize = 15.sp),
             color = colors.textSecondary,
             modifier = Modifier.width(44.dp),
         )
         Spacer(Modifier.width(12.dp))
         Text(
             text = value,
-            style = DsText.bodyTight.copy(fontSize = 15.sp, fontFamily = FontFamily.Monospace),
+            style = DsText.bodyTight.copy(fontSize = 19.sp, fontFamily = FontFamily.Monospace),
             color = colors.textPrimary,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
