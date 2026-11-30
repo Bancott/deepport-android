@@ -269,9 +269,9 @@ private fun PriceGroup(
         }
         Column(Modifier.weight(1f)) {
             PriceLine("单价", price)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(5.dp))
             PriceLine("用量", UsagePricing.tokens(tokens) + " tokens")
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(5.dp))
             PriceLine("金额", amount)
         }
     }
@@ -290,7 +290,7 @@ private fun PriceLine(label: String, value: String) {
         Spacer(Modifier.width(12.dp))
         Text(
             text = value,
-            style = DsText.bodyTight.copy(fontSize = 19.sp, fontFamily = FontFamily.Monospace),
+            style = DsText.bodyTight.copy(fontSize = 20.sp, fontFamily = FontFamily.Monospace),
             color = colors.textPrimary,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
