@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -85,6 +86,10 @@ fun UsageSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = DsTheme.colors
+    // 面板两层底色：深色 30/41，浅色 248/255（固定值，不跟主题其它色联动）
+    val dark = colors.bg.luminance() < 0.5f
+    val sheetColor = if (dark) Color(0xFF1E1E1E) else Color(0xFFF8F8F8)
+    val cardColor = if (dark) Color(0xFF292929) else Color(0xFFFFFFFF)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val usage = message.usage ?: TokenUsage()
     val peak = UsagePricing.isPeak()
@@ -103,7 +108,7 @@ fun UsageSheet(
         onDismissRequest = onDismiss,
         // 关键：内容高于半屏时也一次展开到位，不停在半展开状态
         sheetState = sheetState,
-        containerColor = colors.dialog,
+        containerColor = sheetColor,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         dragHandle = {
             Box(
@@ -157,7 +162,7 @@ fun UsageSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(colors.surface2, RoundedCornerShape(18.dp))
+                    .background(cardColor, RoundedCornerShape(18.dp))
                     .padding(horizontal = 26.dp, vertical = 28.dp),
             ) {
                 PriceGroup(
