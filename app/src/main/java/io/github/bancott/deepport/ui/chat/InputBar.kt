@@ -37,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import io.github.bancott.deepport.ui.common.AppText as Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -102,42 +101,6 @@ fun DsInputBar(
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    // 输入法一开始收起就把占位文案切回去，不等动画结束。
-    // 收起动画的 onStart 里 upperBound < lowerBound 即为隐藏方向。
-    var imeHiding by remember { mutableStateOf(false) }
-    val rootView = androidx.compose.ui.platform.LocalView.current
-    DisposableEffect(rootView) {
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            val callback = object : android.view.WindowInsetsAnimation.Callback(
-                android.view.WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE,
-            ) {
-                override fun onStart(
-                    animation: android.view.WindowInsetsAnimation,
-                    bounds: android.view.WindowInsetsAnimation.Bounds,
-                ): android.view.WindowInsetsAnimation.Bounds {
-                    if (animation.typeMask and android.view.WindowInsets.Type.ime() != 0) {
-                        imeHiding = bounds.upperBound.bottom < bounds.lowerBound.bottom
-                    }
-                    return bounds
-                }
-
-                override fun onProgress(
-                    insets: android.view.WindowInsets,
-                    runningAnimations: MutableList<android.view.WindowInsetsAnimation>,
-                ): android.view.WindowInsets = insets
-
-                override fun onEnd(animation: android.view.WindowInsetsAnimation) {
-                    if (animation.typeMask and android.view.WindowInsets.Type.ime() != 0) {
-                        imeHiding = false
-                    }
-                }
-            }
-            rootView.setWindowInsetsAnimationCallback(callback)
-            onDispose { rootView.setWindowInsetsAnimationCallback(null) }
-        } else {
-            onDispose {}
-        }
-    }
     // 转写提示（成功或失败）统一走头部块样式：失败时文本框是空的，也照样显示
     val noticeVisible = state.transcribedNotice != null && !editing
     // 点「修改并创建分支」后输入栏自动抬起：请求焦点并唤起键盘
