@@ -158,7 +158,7 @@ fun UsageSheet(
                 Modifier
                     .fillMaxWidth()
                     .background(colors.surface2, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 26.dp, vertical = 22.dp),
+                    .padding(horizontal = 26.dp, vertical = 28.dp),
             ) {
                 PriceGroup(
                     title = "输入",
@@ -269,9 +269,7 @@ private fun PriceGroup(
         }
         Column(Modifier.weight(1f)) {
             PriceLine("单价", price)
-            Spacer(Modifier.height(5.dp))
             PriceLine("用量", UsagePricing.tokens(tokens) + " tokens")
-            Spacer(Modifier.height(5.dp))
             PriceLine("金额", amount)
         }
     }
@@ -283,14 +281,14 @@ private fun PriceLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = label,
-            style = DsText.caption.copy(fontSize = 15.sp),
+            style = DsText.caption.copy(fontSize = 15.sp, lineHeight = 28.sp),
             color = colors.textSecondary,
             modifier = Modifier.width(44.dp),
         )
         Spacer(Modifier.width(12.dp))
         Text(
             text = value,
-            style = DsText.bodyTight.copy(fontSize = 20.sp, fontFamily = FontFamily.Monospace),
+            style = DsText.bodyTight.copy(fontSize = 20.sp, lineHeight = 28.sp, fontFamily = FontFamily.Monospace),
             color = colors.textPrimary,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
