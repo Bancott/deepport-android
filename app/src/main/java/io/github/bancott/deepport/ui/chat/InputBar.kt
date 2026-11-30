@@ -210,11 +210,11 @@ private fun SuggestionRow(onPick: (String) -> Unit) {
         SuggestionPrompts.forEach { prompt ->
             Row(
                 modifier = Modifier
-                    .height(28.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .border(1.dp, colors.outline, RoundedCornerShape(14.dp))
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .border(1.dp, colors.outline, RoundedCornerShape(13.dp))
                     .clickable(role = Role.Button) { onPick(prompt) }
-                    .padding(horizontal = 13.dp),
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
