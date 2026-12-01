@@ -58,9 +58,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _state = MutableStateFlow(ChatUiState())
 
-    init {
-        _state.value = _state.value.copy(greeting = nextGreeting())
-    }
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
     private var streamJob: Job? = null
@@ -91,6 +88,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingOcrPages = 0
 
     init {
+        // 初始化顺序原因：问候语放这里（greetingOptions 已初始化）
+        _state.value = _state.value.copy(greeting = nextGreeting())
         // 朗读状态回灌到 UiState（加载/播放/结束），失败原因交给界面 toast
         viewModelScope.launch {
             tts.state.collect { state ->
