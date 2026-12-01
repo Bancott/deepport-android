@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -177,6 +178,7 @@ fun MessageMenuPopup(
                     SessionMenuDivider()
                 }
                 DropdownMenuItem(
+                    modifier = Modifier.height(52.dp),
                     leadingIcon = {
                         SvgIcon(
                             action.iconRes,
@@ -189,6 +191,7 @@ fun MessageMenuPopup(
                             text = action.label,
                             style = DsText.label.copy(fontSize = 15.sp),
                             color = colors.textPrimary,
+                            maxLines = 1,
                         )
                     },
                     onClick = action.onClick,
