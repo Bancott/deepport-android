@@ -175,7 +175,8 @@ fun MessageMenuPopup(
     // 条目与分隔线复用历史会话菜单的 SessionMenuItem / SessionMenuDivider，保证两处完全一致。
     Box(Modifier.offset(x = anchorX, y = anchorY)) {
         Popup(
-            alignment = Alignment.TopStart,
+            // 以菜单顶边中点为基准对齐长按点
+            alignment = Alignment.TopCenter,
             onDismissRequest = { onExpandedChange(false) },
             properties = PopupProperties(focusable = true),
         ) {
