@@ -172,8 +172,8 @@ fun MessageMenuPopup(
             containerColor = colors.surface3,
         ) {
             actions.forEachIndexed { index, action ->
-                // 复制/选择文本 与 重新生成/编辑/分享 之间加官方同款细分隔线
-                if (index == 2) {
+                // 每一项之间都加细分隔线（与历史会话长按菜单一致）
+                if (index > 0) {
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 12.dp),
                         thickness = 0.6.dp,
