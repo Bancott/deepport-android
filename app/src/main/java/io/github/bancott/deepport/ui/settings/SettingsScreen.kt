@@ -188,7 +188,7 @@ fun SettingsScreen(
                 SettingsRow(
                     Icons.Outlined.Info,
                     "关于 DeepPort",
-                    value = "v${BuildConfig.VERSION_NAME}",
+                    value = BuildConfig.VERSION_NAME,
                     onClick = onAbout,
                 )
                 SettingsRow(
@@ -196,7 +196,7 @@ fun SettingsScreen(
                     "检查更新",
                     value = when {
                         checking -> "检查中…"
-                        updateRelease != null -> "发现 v${updateRelease?.version.orEmpty()}"
+                        updateRelease != null -> "发现 ${updateRelease?.version.orEmpty()}"
                         updateFailed -> "检查失败"
                         else -> "已是最新"
                     },
@@ -211,7 +211,7 @@ fun SettingsScreen(
     updateRelease?.let { release ->
         AlertDialog(
             onDismissRequest = { updateRelease = null },
-            title = { Text("发现新版本 v${release.version}", color = colors.textPrimary) },
+            title = { Text("发现新版本 ${release.version}", color = colors.textPrimary) },
             text = {
                 Text(
                     text = release.notes.ifBlank { "新版本已发布，建议下载更新。" }.take(400),

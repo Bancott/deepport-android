@@ -54,10 +54,10 @@ class AppStrings internal constructor(
         if (source.startsWith("发现新版本 v")) {
             val value = source.removePrefix("发现新版本 v")
             return when (languageTag) {
-                ENGLISH -> "New version v$value"
-                TRADITIONAL_CHINESE -> "發現新版本 v$value"
-                JAPANESE -> "新しいバージョン v$value"
-                KOREAN -> "새 버전 v$value"
+                ENGLISH -> "New version $value"
+                TRADITIONAL_CHINESE -> "發現新版本 $value"
+                JAPANESE -> "新しいバージョン $value"
+                KOREAN -> "새 버전 $value"
                 else -> source
             }
         }
