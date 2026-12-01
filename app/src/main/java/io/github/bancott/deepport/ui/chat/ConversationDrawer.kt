@@ -801,7 +801,7 @@ private fun SessionMenu(
 }
 
 @Composable
-private fun SessionMenuDivider() {
+internal fun SessionMenuDivider() {
     val colors = DsTheme.colors
     // 深色主题的 outline 与 surface3 同为 #333333，直接用它画线等于没有；
     // 这里按「文字色 8%/6% 叠一层」画一条真正的细线。

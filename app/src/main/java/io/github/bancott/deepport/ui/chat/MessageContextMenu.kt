@@ -172,13 +172,9 @@ fun MessageMenuPopup(
             containerColor = colors.surface3,
         ) {
             actions.forEachIndexed { index, action ->
-                // 每一项之间都加细分隔线（与历史会话长按菜单一致）
+                // 复用历史会话长按菜单的分隔线实现（深色下不会看不见）
                 if (index > 0) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        thickness = 0.6.dp,
-                        color = colors.outline,
-                    )
+                    SessionMenuDivider()
                 }
                 DropdownMenuItem(
                     leadingIcon = {
