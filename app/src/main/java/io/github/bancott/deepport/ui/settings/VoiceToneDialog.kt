@@ -211,10 +211,13 @@ fun VoiceToneDialog(
                 } else if (pager.currentPage != settledPage.intValue) {
                     settledPage.intValue = pager.currentPage
                     phaseExtra.animateTo(
-                        targetValue = phaseExtra.value + 0.22f,
+                        targetValue = phaseExtra.value + 0.32f,
                         animationSpec = androidx.compose.animation.core.tween(
-                            durationMillis = 700,
-                            easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                            durationMillis = 1800,
+                            // 速度线性衰减（二次曲线，速度从初速匀减到 0）
+                            easing = androidx.compose.animation.core.Easing { t ->
+                                1f - (1f - t) * (1f - t)
+                            },
                         ),
                     )
                 }
