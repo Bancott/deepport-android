@@ -331,6 +331,7 @@ class DeepSeekApi {
                 null
             } else {
                 val text = conn.inputStream.bufferedReader().use { it.readText() }
+                android.util.Log.d("DSUpload", text)
                 JSONObject(text).optString("id").takeIf { it.isNotBlank() }
             }
         } catch (e: Exception) {

@@ -492,7 +492,10 @@ private fun ConversationList(
     val colors = DsTheme.colors
     var menuTarget by remember { mutableStateOf<ConversationUi?>(null) }
 
-    LazyColumn(Modifier.fillMaxSize()) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // 冷启动/重进抽屉时强制回到顶部，避免停在中间
+    LaunchedEffect(Unit) { listState.scrollToItem(0) }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         groups.forEach { group ->
             item(key = "h-${group.label}") {
                 Row(
