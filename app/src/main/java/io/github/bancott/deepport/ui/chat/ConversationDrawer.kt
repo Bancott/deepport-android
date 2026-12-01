@@ -689,8 +689,8 @@ private fun ConversationList(
 }
 
 /** 官方 ContextMenuDefaults：固定宽 208dp、圆角 16dp、项高 48dp、图标 20dp、图标–文字 12dp */
-private val MenuWidth = 208.dp
-private val MenuCorner = 16.dp
+internal val MenuWidth = 208.dp
+internal val MenuCorner = 16.dp
 private val MenuItemHeight = 48.dp
 private val MenuIconSize = 20.dp
 private val MenuIconGap = 12.dp
@@ -815,7 +815,7 @@ internal fun SessionMenuDivider() {
 }
 
 @Composable
-private fun SessionMenuItem(
+internal fun SessionMenuItem(
     text: String,
     @androidx.annotation.DrawableRes iconRes: Int,
     danger: Boolean = false,

@@ -7,6 +7,12 @@ import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.Popup
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -25,6 +31,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import io.github.bancott.deepport.ui.common.AppText as Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -164,38 +171,26 @@ fun MessageMenuPopup(
         )
     }
 
-    // 菜单锚定在"长按点"：外层 Column 可能很高，如果直接挂在它上面会从左上角弹出
+    // 菜单锚定在长按点：外层 Box 只是位置锚，Popup 从锚点左上角展开。
+    // 条目与分隔线复用历史会话菜单的 SessionMenuItem / SessionMenuDivider，保证两处完全一致。
     Box(Modifier.offset(x = anchorX, y = anchorY)) {
-        DropdownMenu(
-            expanded = expanded,
+        Popup(
+            alignment = Alignment.TopStart,
             onDismissRequest = { onExpandedChange(false) },
-            shape = RoundedCornerShape(20.dp),
-            containerColor = colors.surface3,
+            properties = PopupProperties(focusable = true),
         ) {
-            actions.forEachIndexed { index, action ->
-                // 复用历史会话长按菜单的分隔线实现（深色下不会看不见）
-                if (index > 0) {
-                    SessionMenuDivider()
+            Surface(
+                modifier = Modifier.width(MenuWidth),
+                shape = RoundedCornerShape(MenuCorner),
+                color = colors.surface3,
+                shadowElevation = 8.dp,
+            ) {
+                Column {
+                    actions.forEachIndexed { index, action ->
+                        if (index > 0) SessionMenuDivider()
+                        SessionMenuItem(action.label, action.iconRes) { action.onClick() }
+                    }
                 }
-                DropdownMenuItem(
-                    modifier = Modifier.height(if (index == 0 || index == actions.lastIndex) 44.dp else 52.dp),
-                    leadingIcon = {
-                        SvgIcon(
-                            action.iconRes,
-                            tint = colors.textSecondary,
-                            size = 19.dp,
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = action.label,
-                            style = DsText.label.copy(fontSize = 15.sp),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                        )
-                    },
-                    onClick = action.onClick,
-                )
             }
         }
     }
