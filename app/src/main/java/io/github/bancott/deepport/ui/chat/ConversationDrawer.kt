@@ -495,6 +495,8 @@ private fun ConversationList(
     // 不用 rememberLazyListState：它是 saveable 的，进程被杀后会把旧的滚动位置恢复回来，
     // 导致冷启动时列表停在中间。用普通 remember 保证每次冷启动都从 0 开始。
     val listState = remember { androidx.compose.foundation.lazy.LazyListState() }
+    // 组数据装载/刷新后强制回到顶部（冷启动时组是异步填入的）
+    LaunchedEffect(groups) { listState.scrollToItem(0) }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         groups.forEach { group ->
             item(key = "h-${group.label}") {
