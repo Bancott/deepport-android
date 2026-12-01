@@ -180,7 +180,7 @@ fun MessageMenuPopup(
             properties = PopupProperties(focusable = true),
         ) {
             Surface(
-                modifier = Modifier.width(MenuWidth),
+                modifier = Modifier.width(180.dp),
                 shape = RoundedCornerShape(MenuCorner),
                 color = colors.surface3,
                 shadowElevation = 8.dp,
