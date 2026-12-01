@@ -492,9 +492,9 @@ private fun ConversationList(
     val colors = DsTheme.colors
     var menuTarget by remember { mutableStateOf<ConversationUi?>(null) }
 
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    // 冷启动/重进抽屉时强制回到顶部，避免停在中间
-    LaunchedEffect(Unit) { listState.scrollToItem(0) }
+    // 不用 rememberLazyListState：它是 saveable 的，进程被杀后会把旧的滚动位置恢复回来，
+    // 导致冷启动时列表停在中间。用普通 remember 保证每次冷启动都从 0 开始。
+    val listState = remember { androidx.compose.foundation.lazy.LazyListState() }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         groups.forEach { group ->
             item(key = "h-${group.label}") {
