@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
@@ -402,18 +403,29 @@ fun ChatScreen(
         }
 
         toastText?.let { text ->
+            // 形制按官方 toast 实测：高 50dp、圆角 15dp、白字 16sp、左右内边距 14.5dp
+            val toastDark = colors.bg.luminance() < 0.5f
+            val toastBg = if (toastDark) androidx.compose.ui.graphics.Color(0xFF47484A) else androidx.compose.ui.graphics.Color(0xFF333333)
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = text,
-                    style = DsText.bodyTight,
-                    color = colors.textPrimary,
+                Box(
                     modifier = Modifier
-                        .background(colors.surface2, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                )
+                        .height(50.dp)
+                        .background(
+                            toastBg,
+                            androidx.compose.foundation.shape.RoundedCornerShape(15.dp),
+                        )
+                        .padding(horizontal = 14.5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = text,
+                        style = DsText.bodyTight.copy(fontSize = 16.sp),
+                        color = androidx.compose.ui.graphics.Color.White,
+                    )
+                }
             }
         }
 
