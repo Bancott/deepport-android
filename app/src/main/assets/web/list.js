@@ -202,6 +202,20 @@
   }
 
   /** 用户消息里的图片和文件，位于文字气泡上方；纯附件消息不生成空气泡。 */
+  var FILE_GRADIENTS = {
+    PDF: ['#EE5872', '#FF7033'],
+    DOC: ['#2B579A', '#3C7DD9'],
+    DOCX: ['#2B579A', '#3C7DD9'],
+    XLS: ['#7FB960', '#4FC486'],
+    XLSX: ['#7FB960', '#4FC486'],
+    CSV: ['#7FB960', '#4FC486'],
+    PPT: ['#D24726', '#F08C2E'],
+    PPTX: ['#D24726', '#F08C2E'],
+    TXT: ['#5A86FF', '#5871FF'],
+    MD: ['#5A86FF', '#5871FF'],
+    ZIP: ['#8E8E93', '#636366']
+  }
+
   function userAttachmentsHtml(m) {
     var items = m.attachments || []
     if (!items.length) return ''
@@ -232,9 +246,11 @@
         var size = item.sizeLabel
           ? '<span class="user-file-size">' + escapeHtml(item.sizeLabel) + '</span>'
           : ''
+        var grad = FILE_GRADIENTS[ext] || ['#8E8E93', '#636366']
         parts.push(
           '<div class="user-file-card" title="' + name + '">' +
-            '<span class="user-file-icon"><b>' + escapeHtml(ext) + '</b>' + ICONS.file + '</span>' +
+            '<span class="user-file-badge" style="background:linear-gradient(135deg,' +
+              grad[0] + ',' + grad[1] + ')">' + escapeHtml(ext || 'FILE') + '</span>' +
             '<span class="user-file-meta"><span class="user-file-name">' + name + '</span>' + size + '</span>' +
           '</div>'
         )

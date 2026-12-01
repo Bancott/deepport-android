@@ -196,7 +196,7 @@ fun DsInputBar(
 }
 
 /** 官方建议词条（导入文件时对话框状态.jpg）：带附件时的快捷提问 pills */
-private val SuggestionPrompts = listOf("这是什么", "分析一下", "怎么办", "解释一下")
+private val SuggestionPrompts = listOf("分析一下", "总结", "答案是什么", "解释一下")
 
 @Composable
 private fun SuggestionRow(onPick: (String) -> Unit) {
@@ -211,21 +211,21 @@ private fun SuggestionRow(onPick: (String) -> Unit) {
             Row(
                 modifier = Modifier
                     .height(26.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .border(1.dp, colors.outline, RoundedCornerShape(13.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(1.dp, colors.outline, RoundedCornerShape(8.dp))
                     .clickable(role = Role.Button) { onPick(prompt) }
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = prompt,
-                    style = DsText.bodyTight,
+                    style = DsText.bodyTight.copy(fontSize = 13.sp),
                     color = colors.textPrimary,
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = "→",
-                    style = DsText.bodyTight,
+                    style = DsText.bodyTight.copy(fontSize = 13.sp),
                     color = colors.textSecondary,
                 )
             }
