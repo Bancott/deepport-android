@@ -202,7 +202,7 @@ fun PushDrawerLayout(
             )
 
             /* ---------- 2. 会话页（上层卡片） ---------- */
-            // 不做投影：卡片外侧露出的是被整屏黑纱压暗后的抽屉底色，与左侧抽屉同色，全屏只有两种颜色。
+            // 抽屉展开时给卡片一层真实投影，代替原来的 1dp 左缘高光，做出立体的抬起感。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -214,6 +214,8 @@ fun PushDrawerLayout(
                         scaleY = s
                         clip = pageLifted.value
                         if (pageLifted.value) shape = liftedShape
+                        // 投影随进度渐入；用 graphicsLayer 的 shadowElevation，避免每帧重组
+                        shadowElevation = if (pageLifted.value) 10.dp.toPx() * progress else 0f
                     }
                     .background(colors.pushedPage),
             ) {
@@ -228,20 +230,6 @@ fun PushDrawerLayout(
                     content()
                 }
 
-                // 卡片左缘 1dp 高光（官方 ≈ #2B2B2B）
-                if (pageLifted.value) {
-                    // 颜色固定、亮度交给 graphicsLayer：避免在组合阶段读 progress 每帧重组这个 Box。
-                    // graphicsLayer 必须写在 background 之前（外层），否则 alpha 罩不住背景，
-                    // 会得到一条 100% 不透明的纯白竖线。
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .fillMaxHeight()
-                            .width(1.dp)
-                            .graphicsLayer { alpha = (if (isLight) 0.06f else 0.07f) * progress }
-                            .background(if (isLight) Color.Black else Color.White),
-                    )
-                }
             }
 
             /* ---------- 3. 点击露出的页面区域关闭 ---------- */
