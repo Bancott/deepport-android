@@ -41,6 +41,12 @@ class AttachmentStore(context: Context) {
         }.getOrNull()
     }
 
+    private fun pdfPages(file: File): Int = runCatching {
+        android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            android.graphics.pdf.PdfRenderer(pfd).use { it.pageCount }
+        }
+    }.getOrDefault(0)
+
     fun delete(path: String?) {
         if (path.isNullOrBlank()) return
         runCatching { File(path).delete() }
@@ -57,6 +63,11 @@ class AttachmentStore(context: Context) {
             isImage = isImage,
             path = file.absolutePath,
             sizeBytes = file.length(),
+            pages = when {
+                isImage -> 1
+                name.substringAfterLast('.', "").lowercase() == "pdf" -> pdfPages(file)
+                else -> 0
+            },
         )
     }
 

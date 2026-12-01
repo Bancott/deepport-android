@@ -107,6 +107,8 @@ data class AttachmentUi(
     val sizeBytes: Long = 0L,
     /** null 表示未开始上传；0f..1f 为进度 */
     val progress: Float? = null,
+    /** 解析页数（PDF 真实页数；图片 1 页；其它 0） */
+    val pages: Int = 0,
 ) {
     val sizeLabel: String
         get() = when {

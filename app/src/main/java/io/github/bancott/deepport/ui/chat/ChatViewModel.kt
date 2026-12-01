@@ -63,6 +63,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 附件路径 → files API 的 file_id，避免同一文件重复上传 */
     private val uploadedFileIds = HashMap<String, String>()
+    /** 本轮附件解析页数（PDF/图片），用于用量面板的 OCR 组 */
+    private var pendingOcrPages = 0
 
     init {
         // 朗读状态回灌到 UiState（加载/播放/结束），失败原因交给界面 toast
@@ -514,6 +516,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
         val text = current.input.text.trim()
         val attachments = current.input.attachments
+        pendingOcrPages = attachments.sumOf { it.pages }
         val parentKey = activePath().lastOrNull()?.id.orEmpty()
 
         val userId = newId("u")
@@ -854,6 +857,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             cacheHit = maxOf(prev?.cacheHit ?: 0, event.cacheHitTokens),
                             completion = maxOf(prev?.completion ?: 0, event.completionTokens),
                             reasoning = event.reasoningTokens,
+                            ocrPages = pendingOcrPages,
                         )
                     }
 
