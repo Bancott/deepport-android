@@ -57,12 +57,36 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var pinnedAt: Long = 0L
 
     private val _state = MutableStateFlow(ChatUiState())
+
+    init {
+        _state.value = _state.value.copy(greeting = nextGreeting())
+    }
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
     private var streamJob: Job? = null
 
     /** 附件路径 → files API 的 file_id，避免同一文件重复上传 */
     private val uploadedFileIds = HashMap<String, String>()
+
+    private val greetingOptions = listOf(
+        "嗨！今天想聊些什么？",
+        "你好，让我们开始聊天吧",
+        "欢迎回来，想从哪里开始？",
+        "欢迎回来，随时开始吧",
+        "你好，我能帮什么忙吗？",
+        "你好，有什么我能帮你的吗？",
+    )
+    private var lastGreetingIndex = -1
+
+    private fun nextGreeting(): String {
+        if (greetingOptions.size <= 1) return greetingOptions.first()
+        var index: Int
+        do {
+            index = (0 until greetingOptions.size).random()
+        } while (index == lastGreetingIndex)
+        lastGreetingIndex = index
+        return greetingOptions[index]
+    }
     /** 本轮附件解析页数（PDF/图片），用于用量面板的 OCR 组 */
     private var pendingOcrPages = 0
 
@@ -166,6 +190,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         pinnedAt = 0L
         val prev = _state.value
         _state.value = ChatUiState(
+            greeting = nextGreeting(),
             isSpeechOutputOn = prev.isSpeechOutputOn,
             input = prev.input.copy(text = "", attachments = emptyList(), transcribedNotice = null),
         )

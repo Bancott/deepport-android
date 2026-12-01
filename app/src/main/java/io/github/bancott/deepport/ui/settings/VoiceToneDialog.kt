@@ -201,15 +201,33 @@ fun VoiceToneDialog(
             // 官方：胶囊顶边在内容区 145dp（整面板 201dp = 56dp 顶栏 + 145dp）
             Spacer(Modifier.height(145.dp))
 
+            val disturb = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+            val settledPage = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+            LaunchedEffect(pager.currentPage) {
+                if (settledPage.intValue == -1) {
+                    settledPage.intValue = pager.currentPage
+                } else if (pager.currentPage != settledPage.intValue) {
+                    settledPage.intValue = pager.currentPage
+                    disturb.snapTo(1f)
+                    disturb.animateTo(0f, androidx.compose.animation.core.tween(900))
+                }
+            }
+
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val side = ((maxWidth - CapsuleWidth) / 2).coerceAtLeast(0.dp)
                 // 只用一个固定胶囊：翻页手势交给透明的 Pager，
                 // 胶囊内的流体颜色按翻页进度在相邻两档之间插值，画面平滑过渡。
                 val position = pager.currentPage + pager.currentPageOffsetFraction
-                val palette = interpolatePalette(
+                val rawPalette = interpolatePalette(
                     VoiceTones[position.toInt().coerceIn(0, VoiceTones.lastIndex)].palette,
                     VoiceTones[(position.toInt() + 1).coerceIn(0, VoiceTones.lastIndex)].palette,
                     position - position.toInt(),
+                )
+                // 降对比：后两色向首色靠拢，流体与底色差异变小
+                val palette = listOf(
+                    rawPalette[0],
+                    androidx.compose.ui.graphics.lerp(rawPalette[1], rawPalette[0], 0.35f),
+                    androidx.compose.ui.graphics.lerp(rawPalette[2], rawPalette[0], 0.35f),
                 )
                 Box(
                     Modifier
@@ -222,6 +240,7 @@ fun VoiceToneDialog(
                             .size(CapsuleWidth, CapsuleHeight)
                             .clip(RoundedCornerShape(CapsuleHeight / 2)),
                         palette = palette,
+                        disturb = disturb.value,
                     )
                 }
                 HorizontalPager(
@@ -313,11 +332,11 @@ fun VoiceToneDialog(
  * 保证不崩溃且观感一致。
  */
 @Composable
-private fun FluidCapsule(modifier: Modifier = Modifier, palette: List<Color>) {
+private fun FluidCapsule(modifier: Modifier = Modifier, palette: List<Color>, disturb: Float = 0f) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        AgslFluidCapsule(modifier = modifier, palette = palette)
+        AgslFluidCapsule(modifier = modifier, palette = palette, disturb = disturb)
     } else {
-        GradientFluidCapsule(modifier = modifier, palette = palette)
+        GradientFluidCapsule(modifier = modifier, palette = palette, disturb = disturb)
     }
 }
 
@@ -331,7 +350,7 @@ private fun interpolatePalette(a: List<Color>, b: List<Color>, t: Float): List<C
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun AgslFluidCapsule(modifier: Modifier = Modifier, palette: List<Color>) {
+private fun AgslFluidCapsule(modifier: Modifier = Modifier, palette: List<Color>, disturb: Float = 0f) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
     val source = remember {
@@ -340,7 +359,7 @@ private fun AgslFluidCapsule(modifier: Modifier = Modifier, palette: List<Color>
     // 着色器编译失败时回退到渐变实现，避免个别 ROM 上直接崩
     val shader = remember(source) { runCatching { RuntimeShader(source) }.getOrNull() }
     if (shader == null) {
-        GradientFluidCapsule(modifier = modifier, palette = palette)
+        GradientFluidCapsule(modifier = modifier, palette = palette, disturb = disturb)
         return
     }
 
@@ -363,7 +382,7 @@ private fun AgslFluidCapsule(modifier: Modifier = Modifier, palette: List<Color>
         shader.setFloatUniform("color3", palette[2].red, palette[2].green, palette[2].blue, 1f)
         shader.setFloatUniform("resolution", size.width, size.height)
         shader.setFloatUniform("offset", 0f, 0.8f)
-        shader.setFloatUniform("time", clock * 0.008f)
+        shader.setFloatUniform("time", clock * 0.008f + disturb * 0.6f)
         shader.setFloatUniform("pixelRatio", density)
         shader.setFloatUniform("scale", 1.74f)
         shader.setFloatUniform("rotation", 0.23333333f)
@@ -373,8 +392,8 @@ private fun AgslFluidCapsule(modifier: Modifier = Modifier, palette: List<Color>
         shader.setFloatUniform("softness", 1f)
         shader.setFloatUniform("shape", 1f)
         shader.setFloatUniform("shapeScale", 0.18f)
-        shader.setFloatUniform("distortion", 0.55f)
-        shader.setFloatUniform("swirl", 0.08f)
+        shader.setFloatUniform("distortion", 0.55f + disturb * 0.8f)
+        shader.setFloatUniform("swirl", 0.08f + disturb * 0.6f)
         shader.setFloatUniform("swirlIterations", 10f)
         drawRect(brush = ShaderBrush(shader))
     }
@@ -382,7 +401,7 @@ private fun AgslFluidCapsule(modifier: Modifier = Modifier, palette: List<Color>
 
 /** API < 33 的退化实现：同色系的三团渐变云，12s 循环。 */
 @Composable
-private fun GradientFluidCapsule(modifier: Modifier = Modifier, palette: List<Color>) {
+private fun GradientFluidCapsule(modifier: Modifier = Modifier, palette: List<Color>, disturb: Float = 0f) {
     val transition = rememberInfiniteTransition(label = "fluidFallback")
     val phase by transition.animateFloat(
         initialValue = 0f,
