@@ -120,7 +120,7 @@ fun PushDrawerLayout(
         // 每帧都要用的量提前算好，别把 dp→px 的密度查找带进绘制阶段
         val pageTravelPx = with(density) { (drawerWidth - 10.dp).toPx() }
         // 手机那种大 R 角：官方 20dp，这里放到 30dp；页面拖动时缩到 0.95，视觉半径约 28.5dp
-        val liftedShape = remember { RoundedCornerShape(30.dp) }
+        val liftedShape = remember { RoundedCornerShape(40.dp) }
 
         Box(
             modifier = Modifier
