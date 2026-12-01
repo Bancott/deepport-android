@@ -178,7 +178,7 @@ fun MessageMenuPopup(
                     SessionMenuDivider()
                 }
                 DropdownMenuItem(
-                    modifier = Modifier.height(52.dp),
+                    modifier = Modifier.height(if (index == 0 || index == actions.lastIndex) 44.dp else 52.dp),
                     leadingIcon = {
                         SvgIcon(
                             action.iconRes,
