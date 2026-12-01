@@ -114,7 +114,7 @@ fun PendingAttachmentRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 6.dp, top = 2.dp, bottom = 10.dp),
+            .padding(top = 2.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
