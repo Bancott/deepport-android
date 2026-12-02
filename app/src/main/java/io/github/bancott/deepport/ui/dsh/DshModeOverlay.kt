@@ -64,6 +64,8 @@ fun DshModeOverlay(onExit: () -> Unit) {
     var input by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var permissionIndex by remember { mutableStateOf(1) }
+    var showModels by remember { mutableStateOf(false) }
+    var modelOptions by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     val listState = rememberLazyListState()
 
     fun loadList() {
@@ -289,7 +291,32 @@ fun DshModeOverlay(onExit: () -> Unit) {
                 )
                 EmptyChip(
                     text = "模型：" + ((current?.model ?: "").ifBlank { "默认" }),
-                    onClick = {},
+                    onClick = {
+                        val session = current ?: return@EmptyChip
+                        scope.launch {
+                            DshRepository.models(context, session.id).onSuccess { json ->
+                                val root = org.json.JSONObject(json)
+                                val providers = root.optJSONArray("providers")
+                                    ?: root.optJSONArray("items")
+                                val out = ArrayList<Pair<String, String>>()
+                                if (providers != null) {
+                                    for (i in 0 until providers.length()) {
+                                        val provider = providers.optJSONObject(i) ?: continue
+                                        val pid = provider.optString("id").ifBlank { provider.optString("provider") }
+                                        val models = provider.optJSONArray("models") ?: continue
+                                        for (j in 0 until models.length()) {
+                                            val m = models.optJSONObject(j) ?: continue
+                                            val mid = m.optString("id").ifBlank { m.optString("model") }
+                                            val name = m.optString("name").ifBlank { mid }
+                                            if (mid.isNotBlank()) out += pid to (mid + "|" + name)
+                                        }
+                                    }
+                                }
+                                modelOptions = out
+                                showModels = true
+                            }.onFailure { error = it.message }
+                        }
+                    },
                 )
             }
             Row(
@@ -387,6 +414,41 @@ fun DshModeOverlay(onExit: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (showModels) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showModels = false },
+            title = { Text("选择模型", color = colors.textPrimary) },
+            text = {
+                LazyColumn(Modifier.height(320.dp)) {
+                    items(modelOptions) { (provider, modelInfo) ->
+                        val modelId = modelInfo.substringBefore('|')
+                        val modelName = modelInfo.substringAfter('|')
+                        Text(
+                            text = modelName,
+                            style = DsText.body.copy(fontSize = 15.sp),
+                            color = colors.textPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showModels = false
+                                    val session = current ?: return@clickable
+                                    scope.launch {
+                                        DshRepository.selectModel(context, session.id, provider, modelId, null)
+                                            .onSuccess { current = session.copy(model = modelName) }
+                                            .onFailure { error = it.message }
+                                    }
+                                }
+                                .padding(vertical = 10.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showModels = false }) { Text("关闭") }
+            },
+        )
     }
 }
 
