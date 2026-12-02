@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -40,6 +42,7 @@ import io.github.bancott.deepport.ui.common.SvgIcon
 import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -48,7 +51,8 @@ fun DshModeOverlay(onExit: () -> Unit) {
     val colors = DsTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var loading by remember { mutableStateOf(true) }
+    var showList by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var workspaces by remember { mutableStateOf<List<DshRepository.Workspace>>(emptyList()) }
     var current by remember { mutableStateOf<DshRepository.Session?>(null) }
@@ -57,38 +61,63 @@ fun DshModeOverlay(onExit: () -> Unit) {
     var sending by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(Unit) {
-        DshRepository.load(context)
-            .onSuccess { workspaces = it }
-            .onFailure { error = it.message }
-        loading = false
+    fun loadList() {
+        loading = true
+        scope.launch {
+            DshRepository.load(context)
+                .onSuccess { workspaces = it; error = null }
+                .onFailure { error = it.message }
+            loading = false
+        }
     }
+
+    LaunchedEffect(showList) { if (showList && workspaces.isEmpty() && !loading) loadList() }
 
     fun open(session: DshRepository.Session) {
         current = session
         messages = emptyList()
+        showList = false
         scope.launch {
-            DshRepository.messages(context, session.id)
-                .onSuccess { messages = it }
-                .onFailure { error = it.message }
+            DshRepository.messages(context, session.id).onSuccess { messages = it }
+        }
+    }
+
+    fun poll(sessionId: String) {
+        scope.launch {
+            var last = -1
+            repeat(40) {
+                withContext(Dispatchers.IO) {
+                    DshRepository.messages(context, sessionId).onSuccess { messages = it }
+                }
+                if (messages.size == last) {
+                    repeat(2) { delay(700) }
+                    if (messages.size == last) return@launch
+                }
+                last = messages.size
+                delay(900)
+            }
         }
     }
 
     fun send() {
         val text = input.trim()
-        val session = current ?: return
         if (text.isEmpty() || sending) return
         input = ""
         messages = messages + DshRepository.Message("user", text, "")
         sending = true
         scope.launch {
-            DshRepository.send(context, session.id, text)
-                .onFailure { error = it.message }
-            withContext(Dispatchers.Main) {
-                DshRepository.messages(context, session.id)
-                    .onSuccess { messages = it }
+            val session = current
+            if (session == null) {
+                DshRepository.load(context).onFailure { error = it.message }
                 sending = false
+                return@launch
             }
+            DshRepository.send(context, session.id, text).onFailure { error = it.message }
+            withContext(Dispatchers.IO) {
+                DshRepository.messages(context, session.id).onSuccess { messages = it }
+            }
+            sending = false
+            poll(session.id)
         }
     }
 
@@ -103,134 +132,181 @@ fun DshModeOverlay(onExit: () -> Unit) {
     ) {
         DeepSeekTopBar(
             title = current?.title ?: "DSH 远程",
-            onMenuClick = { if (current != null) current = null else onExit() },
-            menuDescription = "返回",
+            onMenuClick = { if (current != null) { current = null; messages = emptyList() } else showList = !showList },
+            menuDescription = if (current != null) "返回" else "会话列表",
         ) {
-            CircleIconButton(
-                contentDescription = "返回",
-                onClick = { if (current != null) current = null else onExit() },
-            ) {
-                SvgIcon(R.drawable.ic_chevron_left_outline_20, tint = colors.textPrimary, size = 22.dp)
+            if (current != null) {
+                CircleIconButton(
+                    contentDescription = "返回",
+                    onClick = { current = null; messages = emptyList() },
+                ) {
+                    SvgIcon(R.drawable.ic_chevron_left_outline_20, tint = colors.textPrimary, size = 22.dp)
+                }
             }
         }
 
-        when {
-            current != null -> {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    item { Spacer(Modifier.height(8.dp)) }
-                    items(messages) { message ->
-                        val isUser = message.role == "user"
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
-                        ) {
-                            Text(
-                                text = if (isUser) message.text else buildString {
-                                    if (message.thinking.isNotBlank()) append("（思考）").append('\n')
-                                    append(message.text)
-                                },
-                                style = DsText.body.copy(fontSize = 15.sp),
-                                color = colors.textPrimary,
-                                modifier = Modifier
-                                    .background(
-                                        if (isUser) colors.primaryContainer else colors.surface1,
-                                        RoundedCornerShape(14.dp),
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                            )
-                        }
-                    }
-                    if (sending) {
-                        item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.padding(8.dp),
-                                    color = colors.primary,
-                                    strokeWidth = 2.dp,
-                                )
-                            }
-                        }
-                    }
-                }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = { input = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text("发消息…", style = DsText.caption) },
-                        maxLines = 4,
-                    )
-                    TextButton(
-                        enabled = input.isNotBlank() && !sending,
-                        onClick = { send() },
-                    ) { Text("发送") }
-                }
-            }
-            loading -> Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(top = 120.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+        if (current != null) {
+            // 对话中：消息 + 底部输入
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CircularProgressIndicator(color = colors.primary)
-                Spacer(Modifier.height(12.dp))
-                Text("正在连接 DSH…", style = DsText.caption, color = colors.textSecondary)
-            }
-            error != null -> Text(
-                text = error.orEmpty(),
-                style = DsText.caption.copy(fontSize = 14.sp),
-                color = colors.textSecondary,
-                modifier = Modifier.padding(20.dp),
-            )
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                workspaces.forEach { workspace ->
-                    item(key = "w-${workspace.path}") {
+                item { Spacer(Modifier.height(8.dp)) }
+                items(messages) { message ->
+                    val isUser = message.role == "user"
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+                    ) {
                         Text(
-                            text = workspace.path.substringAfterLast('\\').ifBlank { workspace.path },
-                            style = DsText.caption.copy(fontSize = 13.sp),
-                            color = colors.textSecondary,
+                            text = if (isUser) message.text else buildString {
+                                if (message.thinking.isNotBlank() && message.text.isBlank()) append(message.thinking)
+                                else append(message.text)
+                            },
+                            style = DsText.body.copy(fontSize = 15.sp),
+                            color = colors.textPrimary,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp),
+                                .background(
+                                    if (isUser) colors.primaryContainer else colors.surface1,
+                                    RoundedCornerShape(14.dp),
+                                )
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
                         )
                     }
-                    items(workspace.sessions, key = { it.id }) { session ->
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { open(session) }
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                        ) {
-                            Text(
-                                text = session.title,
-                                style = DsText.body.copy(fontSize = 15.sp),
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                }
+                if (sending) {
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp).padding(2.dp),
+                                color = colors.primary,
+                                strokeWidth = 2.dp,
                             )
-                            if (session.running) {
+                        }
+                    }
+                }
+            }
+            // 底部信息行：轮数 / 消息数（后续换成 token 用量）
+            Text(
+                text = "本轮已完成 · 共 ${messages.count { it.role == "assistant" }} 条回答",
+                style = DsText.caption.copy(fontSize = 12.sp),
+                color = colors.textTertiary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("发消息…", style = DsText.caption) },
+                    maxLines = 4,
+                )
+                TextButton(enabled = input.isNotBlank() && !sending, onClick = { send() }) { Text("发送") }
+            }
+        } else if (showList) {
+            // 会话列表
+            when {
+                loading -> Column(
+                    Modifier.fillMaxSize().padding(top = 120.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CircularProgressIndicator(color = colors.primary)
+                    Spacer(Modifier.height(12.dp))
+                    Text("正在连接 DSH…", style = DsText.caption, color = colors.textSecondary)
+                }
+                error != null -> Text(
+                    text = error.orEmpty(),
+                    style = DsText.caption.copy(fontSize = 14.sp),
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(20.dp),
+                )
+                else -> LazyColumn(Modifier.fillMaxSize()) {
+                    workspaces.forEach { workspace ->
+                        item(key = "w-${workspace.path}") {
+                            Text(
+                                text = workspace.path.substringAfterLast('\\').ifBlank { workspace.path },
+                                style = DsText.caption.copy(fontSize = 13.sp),
+                                color = colors.textSecondary,
+                                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp),
+                            )
+                        }
+                        items(workspace.sessions, key = { it.id }) { session ->
+                            Column(
+                                Modifier.fillMaxWidth().clickable { open(session) }
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                            ) {
                                 Text(
-                                    text = "运行中",
-                                    style = DsText.caption.copy(fontSize = 12.sp),
-                                    color = colors.primary,
+                                    text = session.title,
+                                    style = DsText.body.copy(fontSize = 15.sp),
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
+                                if (session.running) {
+                                    Text("运行中", style = DsText.caption.copy(fontSize = 12.sp), color = colors.primary)
+                                }
                             }
+                        }
+                    }
+                }
+            }
+        } else {
+            // 空态：工作区/模式在上，输入栏居中
+            Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EmptyChip(text = "默认工作区", onClick = { showList = true })
+                    EmptyChip(text = "Agent 模式", onClick = {})
+                }
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        OutlinedTextField(
+                            value = input,
+                            onValueChange = { input = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("发消息或选择会话…", style = DsText.caption) },
+                            maxLines = 5,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(enabled = input.isNotBlank(), onClick = {
+                                showList = true
+                                error = "请先选择一个会话再发送"
+                            }) { Text("发送") }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyChip(text: String, onClick: () -> Unit) {
+    val colors = DsTheme.colors
+    Row(
+        Modifier
+            .background(colors.surface1, CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = text, style = DsText.caption.copy(fontSize = 13.sp), color = colors.textPrimary)
     }
 }
