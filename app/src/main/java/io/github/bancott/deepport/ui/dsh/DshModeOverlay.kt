@@ -102,16 +102,16 @@ fun DshModeOverlay(onExit: () -> Unit) {
     fun poll(sessionId: String) {
         scope.launch {
             var last = -1
-            repeat(40) {
+            repeat(150) {
                 withContext(Dispatchers.IO) {
                     DshRepository.messages(context, sessionId).onSuccess { messages = it }
                 }
                 if (messages.size == last) {
-                    repeat(2) { delay(700) }
+                    repeat(2) { delay(600) }
                     if (messages.size == last) return@launch
                 }
                 last = messages.size
-                delay(900)
+                delay(400)
             }
         }
     }
