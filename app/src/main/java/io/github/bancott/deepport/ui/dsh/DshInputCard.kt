@@ -37,6 +37,7 @@ fun DshInputCard(
     onModelClick: () -> Unit,
     sending: Boolean,
     onSend: () -> Unit,
+    onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = DsTheme.colors
@@ -78,11 +79,15 @@ fun DshInputCard(
                 Box(
                     Modifier
                         .size(34.dp)
-                        .background(if (value.isBlank() || sending) colors.surface2 else colors.primary, CircleShape)
-                        .clickable(enabled = value.isNotBlank() && !sending, onClick = onSend),
+                        .background(if (sending) colors.primary else if (value.isBlank()) colors.surface2 else colors.primary, CircleShape)
+                        .clickable(enabled = sending || value.isNotBlank(), onClick = { if (sending) onStop() else onSend() }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("↑", style = DsText.body.copy(fontSize = 18.sp), color = if (value.isBlank()) colors.textSecondary else colors.onPrimary)
+                    Text(
+                        text = if (sending) "■" else "↑",
+                        style = DsText.body.copy(fontSize = if (sending) 12.sp else 18.sp),
+                        color = if (value.isBlank() && !sending) colors.textSecondary else colors.onPrimary,
+                    )
                 }
             }
         }

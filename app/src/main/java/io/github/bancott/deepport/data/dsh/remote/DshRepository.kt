@@ -173,4 +173,12 @@ object DshRepository {
             out
         }
     }
+
+    suspend fun cancel(context: Context, sessionId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            DshBridgeHost.call("cancel", JSONArray().put(sessionId)).getOrThrow()
+            Unit
+        }
+    }
 }

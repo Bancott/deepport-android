@@ -359,6 +359,12 @@ fun DshModeOverlay(onExit: () -> Unit) {
                 onModelClick = { openModelPicker() },
                 sending = sending,
                 onSend = { send() },
+                onStop = {
+                    current?.let { session ->
+                        scope.launch { DshRepository.cancel(context, session.id) }
+                    }
+                    sending = false
+                },
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
         } else {
@@ -409,6 +415,12 @@ fun DshModeOverlay(onExit: () -> Unit) {
                         onModelClick = { openModelPicker() },
                         sending = sending,
                         onSend = { send() },
+                        onStop = {
+                            current?.let { session ->
+                                scope.launch { DshRepository.cancel(context, session.id) }
+                            }
+                            sending = false
+                        },
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
