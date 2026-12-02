@@ -96,6 +96,11 @@ fun DsInputBar(
     onVoiceEnd: (Boolean) -> Unit = {},
     onSend: () -> Unit = {},
     onStop: () -> Unit = {},
+    dshMode: Boolean = false,
+    permissionLabel: String = "工作区写入",
+    onPermissionClick: () -> Unit = {},
+    modelInitial: String = "默",
+    onModelClick: () -> Unit = {},
 ) {
     val colors = DsTheme.colors
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -189,6 +194,11 @@ fun DsInputBar(
                 onToggleMode = onToggleMode,
                 onSend = onSend,
                 onStop = onStop,
+                dshMode = dshMode,
+                permissionLabel = permissionLabel,
+                onPermissionClick = onPermissionClick,
+                modelInitial = modelInitial,
+                onModelClick = onModelClick,
             )
         }
         }
@@ -496,6 +506,11 @@ private fun ActionRow(
     onToggleMode: () -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit,
+    dshMode: Boolean,
+    permissionLabel: String,
+    onPermissionClick: () -> Unit,
+    modelInitial: String,
+    onModelClick: () -> Unit,
 ) {
     val colors = DsTheme.colors
     Row(
@@ -511,12 +526,21 @@ private fun ActionRow(
 
         Spacer(Modifier.width(8.dp))
 
-        DsAssistChip(
-            label = "智能搜索",
-            selected = state.smartSearch,
-            onClick = onToggleSmartSearch,
-            iconRes = R.raw.chip_globe,
-        )
+        if (dshMode) {
+            DsAssistChip(
+                label = "权限：" + permissionLabel,
+                selected = true,
+                onClick = onPermissionClick,
+                iconRes = R.raw.chip_globe,
+            )
+        } else {
+            DsAssistChip(
+                label = "智能搜索",
+                selected = state.smartSearch,
+                onClick = onToggleSmartSearch,
+                iconRes = R.raw.chip_globe,
+            )
+        }
 
         Spacer(Modifier.weight(1f))
 
@@ -529,6 +553,28 @@ private fun ActionRow(
         )
         // 官方操作行高 32dp：图标 26dp 居中，触摸盒同为 32dp（64dp 的触摸层不会撑高行）；
         // 右侧按钮中心距 44dp（32dp 盒 + 12dp 间距，官方实测 269.8/313.8/357.8 均匀分布）
+        if (dshMode) {
+            CircleIconButton(
+                contentDescription = "选择模型",
+                onClick = onModelClick,
+                size = 32.dp,
+            ) {
+                Box(
+                    Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(colors.surface2),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = modelInitial,
+                        style = DsText.caption.copy(fontSize = 13.sp),
+                        color = colors.textPrimary,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+        }
         CircleIconButton(
             contentDescription = if (attachOpen) "收起附件" else "添加附件",
             onClick = onAttachClick,

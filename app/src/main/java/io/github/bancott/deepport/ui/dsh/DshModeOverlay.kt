@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.bancott.deepport.R
 import io.github.bancott.deepport.data.dsh.remote.DshRepository
+import io.github.bancott.deepport.ui.chat.DsInputBar
+import io.github.bancott.deepport.ui.chat.InputUiState
 import io.github.bancott.deepport.ui.common.CircleIconButton
 import io.github.bancott.deepport.ui.common.DeepSeekTopBar
 import io.github.bancott.deepport.ui.common.SvgIcon
@@ -349,15 +351,11 @@ fun DshModeOverlay(onExit: () -> Unit) {
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp),
             )
-            DshInputCard(
-                value = input,
-                onValueChange = { input = it },
-                placeholder = "发消息…",
-                permissionLabel = "权限：" + PERMISSION_LABELS[permissionIndex],
-                onPermissionClick = { cyclePermission() },
-                modelLabel = "模型：" + ((current?.model ?: "").ifBlank { "默认" }),
-                onModelClick = { openModelPicker() },
-                sending = sending,
+            DsInputBar(
+                state = InputUiState(text = input, deepThinking = false, smartSearch = false),
+                generating = sending,
+                modifier = Modifier.padding(vertical = 8.dp),
+                onTextChange = { input = it },
                 onSend = { send() },
                 onStop = {
                     current?.let { session ->
@@ -365,7 +363,11 @@ fun DshModeOverlay(onExit: () -> Unit) {
                     }
                     sending = false
                 },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                dshMode = true,
+                permissionLabel = PERMISSION_LABELS[permissionIndex],
+                onPermissionClick = { cyclePermission() },
+                modelInitial = ((current?.model ?: "").ifBlank { "默" }).take(1).uppercase(),
+                onModelClick = { openModelPicker() },
             )
         } else {
             // 空态：工作区/模式在上，输入栏居中
@@ -404,25 +406,75 @@ fun DshModeOverlay(onExit: () -> Unit) {
                         },
                     )
                 }
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    DshInputCard(
-                        value = input,
-                        onValueChange = { input = it },
-                        placeholder = "发消息或选择会话…",
-                        permissionLabel = "权限：工作区写入",
-                        onPermissionClick = { cyclePermission() },
-                        modelLabel = "模型：默认",
-                        onModelClick = { openModelPicker() },
-                        sending = sending,
-                        onSend = { send() },
-                        onStop = {
-                            current?.let { session ->
-                                scope.launch { DshRepository.cancel(context, session.id) }
-                            }
-                            sending = false
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                if (error != null) {
+                    Text(
+                        text = error.orEmpty(),
+                        style = DsText.caption.copy(fontSize = 13.sp),
+                        color = colors.textSecondary,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
                     )
+                }
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "探索未至之地",
+                            style = DsText.h1.copy(fontSize = 20.sp),
+                            color = colors.textPrimary,
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            EmptyChip(
+                                text = (selectedCwd?.substringAfterLast('\\')?.ifBlank { null } ?: "选择工作区"),
+                                onClick = { showDrawer = true },
+                            )
+                            EmptyChip(
+                                text = presetLabel,
+                                onClick = {
+                                    scope.launch {
+                                        DshRepository.presets(context).onSuccess { json ->
+                                            val root = org.json.JSONObject(json)
+                                            val arr = root.optJSONArray("items")
+                                                ?: root.optJSONArray("presets")
+                                                ?: org.json.JSONArray(json)
+                                            val out = ArrayList<Pair<String, String>>()
+                                            for (i in 0 until arr.length()) {
+                                                val o = arr.optJSONObject(i) ?: continue
+                                                val id = o.optString("id").ifBlank { o.optString("name") }
+                                                val name = o.optString("name").ifBlank { id }
+                                                if (id.isNotBlank()) out += id to name
+                                            }
+                                            presetOptions = out
+                                            showPresets = true
+                                        }.onFailure { error = it.message }
+                                    }
+                                },
+                            )
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        DsInputBar(
+                            state = InputUiState(text = input, deepThinking = false, smartSearch = false),
+                            generating = sending,
+                            onTextChange = { input = it },
+                            onSend = { send() },
+                            onStop = {
+                                current?.let { session ->
+                                    scope.launch { DshRepository.cancel(context, session.id) }
+                                }
+                                sending = false
+                            },
+                            dshMode = true,
+                            permissionLabel = PERMISSION_LABELS[permissionIndex],
+                            onPermissionClick = { cyclePermission() },
+                            modelInitial = ((current?.model ?: "").ifBlank { "默" }).take(1).uppercase(),
+                            onModelClick = { openModelPicker() },
+                        )
+                    }
                 }
             }
         }
