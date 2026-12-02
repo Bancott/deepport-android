@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
@@ -340,7 +341,19 @@ fun ChatScreen(
                     .fillMaxWidth(),
             ) {
                 if (state.isEmpty) {
-                    if (dshMode) {
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = dshMode,
+                        transitionSpec = {
+                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)) +
+                                androidx.compose.animation.slideInVertically(
+                                    animationSpec = androidx.compose.animation.core.tween(280),
+                                ) { it / 10 }) togetherWith androidx.compose.animation.fadeOut(
+                                androidx.compose.animation.core.tween(140),
+                            )
+                        },
+                        label = "dshEmptySwitch",
+                    ) { isDsh ->
+                    if (isDsh) {
                         Column(
                             modifier = Modifier.fillMaxSize().imePadding(),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -360,48 +373,10 @@ fun ChatScreen(
                                     color = colors.textPrimary,
                                 )
                             }
-                            Spacer(Modifier.height(22.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = DsDimen.InputHorizontalPadding + 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                            ) {
-                                DshSelector(text = dshWorkspace, iconRes = R.drawable.ic_folder_outline_20) {}
-                                DshSelector(text = dshPreset, iconRes = R.drawable.ic_enhance_outline_20) {}
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Box {
-                                inputBarSlot(Modifier)
-                                if (showPermissionMenu) {
-                                    Popup(
-                                        alignment = Alignment.TopStart,
-                                        offset = androidx.compose.ui.unit.IntOffset(8, -232),
-                                        onDismissRequest = { showPermissionMenu = false },
-                                        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
-                                    ) {
-                                        Surface(
-                                            modifier = Modifier.width(180.dp),
-                                            shape = RoundedCornerShape(MenuCorner),
-                                            color = colors.surface3,
-                                            shadowElevation = 8.dp,
-                                        ) {
-                                            Column {
-                                                DSH_PERMISSION_ACTIONS.forEachIndexed { index, item ->
-                                                    if (index > 0) SessionMenuDivider()
-                                                    SessionMenuItem(item.first, item.second) {
-                                                        dshPermission = index
-                                                        showPermissionMenu = false
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
                         }
                     } else {
                         EmptyState(greeting = state.greeting)
+                    }
                     }
                 } else {
                     // 批次 A：整个消息区换成一个 WebView，网页自己滚动（不再有多个 WebView 抢手势）
@@ -462,12 +437,48 @@ fun ChatScreen(
                 }
             }
 
-            if (!(dshMode && state.isEmpty)) {
+            if (dshMode && state.isEmpty) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = DsDimen.InputHorizontalPadding + 12.dp, end = DsDimen.InputHorizontalPadding + 12.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    DshSelector(text = dshWorkspace, iconRes = R.drawable.ic_folder_outline_20) {}
+                    DshSelector(text = dshPreset, iconRes = R.drawable.ic_enhance_outline_20) {}
+                }
+            }
+            Box {
                 inputBarSlot(
                     Modifier
                         .padding(bottom = inputBottomPadding)
                         .alpha(if (voiceRecording) 0f else 1f),
                 )
+                if (showPermissionMenu) {
+                    Popup(
+                        alignment = Alignment.TopStart,
+                        offset = androidx.compose.ui.unit.IntOffset(16, -240),
+                        onDismissRequest = { showPermissionMenu = false },
+                        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+                    ) {
+                        Surface(
+                            modifier = Modifier.width(180.dp),
+                            shape = RoundedCornerShape(MenuCorner),
+                            color = colors.surface3,
+                            shadowElevation = 8.dp,
+                        ) {
+                            Column {
+                                DSH_PERMISSION_ACTIONS.forEachIndexed { index, item ->
+                                    if (index > 0) SessionMenuDivider()
+                                    SessionMenuItem(item.first, item.second) {
+                                        dshPermission = index
+                                        showPermissionMenu = false
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             AnimatedVisibility(

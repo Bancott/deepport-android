@@ -1,6 +1,7 @@
 package io.github.bancott.deepport.ui.common
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,8 @@ fun DsAssistChip(
     modifier: Modifier = Modifier,
     iconRes: Int? = null,
     icon: @Composable (Color) -> Unit = {},
+    fixedWidth: androidx.compose.ui.unit.Dp? = null,
+    marquee: Boolean = false,
 ) {
     val colors = DsTheme.colors
     val contentColor = if (selected) colors.chipContent else colors.textSecondary
@@ -48,6 +51,7 @@ fun DsAssistChip(
     val borderColor = if (selected) colors.primary.copy(alpha = 0.22f) else colors.outline
     Row(
         modifier = modifier
+            .then(if (fixedWidth != null) Modifier.width(fixedWidth) else Modifier)
             .height(DsDimen.ChipHeight)
             .clip(CircleShape)
             .background(background)
@@ -80,6 +84,7 @@ fun DsAssistChip(
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = if (fixedWidth != null) Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE) else Modifier,
         )
     }
 }
