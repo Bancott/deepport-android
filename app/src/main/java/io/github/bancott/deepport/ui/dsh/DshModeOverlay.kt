@@ -225,21 +225,25 @@ fun DshModeOverlay(onExit: () -> Unit) {
             .fillMaxSize()
             .background(colors.bg),
     ) {
-        DeepSeekTopBar(
+        DshTopBar(
             title = current?.title ?: "DSH 远程",
-            onMenuClick = { if (current != null) { current = null; messages = emptyList() } else showDrawer = true },
-            menuDescription = if (current != null) "返回" else "会话列表",
-        ) {
-            if (current != null) {
-                CircleIconButton(
-                    contentDescription = "返回",
-                    onClick = { current = null; messages = emptyList() },
-                ) {
-                    SvgIcon(R.drawable.ic_chevron_left_outline_20, tint = colors.textPrimary, size = 22.dp)
+            onMenuClick = {
+                if (current != null) {
+                    current = null
+                    messages = emptyList()
+                } else {
+                    showDrawer = true
                 }
-            }
-        }
-
+            },
+            menuDescription = if (current != null) "返回" else "会话列表",
+            menuIcon = {
+                if (current != null) {
+                    SvgIcon(R.drawable.ic_chevron_left_outline_20, tint = colors.textPrimary, size = 22.dp)
+                } else {
+                    Text("≡", style = DsText.body.copy(fontSize = 22.sp), color = colors.textPrimary)
+                }
+            },
+        )
         if (current != null) {
             // 对话中：消息 + 底部输入
             LazyColumn(
