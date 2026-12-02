@@ -2,8 +2,8 @@ package io.github.bancott.deepport.data.dsh.remote
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import org.json.JSONArray
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
 /** DSH 侧边栏数据：工作区（按 cwd 分组）与会话。 */
 object DshRepository {
@@ -27,25 +27,19 @@ object DshRepository {
             val host = hosts.first()
             DshBridgeHost.init(context)
             DshBridgeHost.connect(identity, auth.accessToken, host).getOrThrow()
-            val params = JSONObject()
-                .put("endpoint", "session/list")
-                .put("payload", JSONObject().put("args", JSONObject().put("_request", JSONObject())))
-            val result = DshBridgeHost.rpc("harness.remote.call", params).getOrThrow()
-            val items = result.optJSONObject("value")?.optJSONArray("items")
-                ?: result.optJSONArray("items")
+            val listJson = DshBridgeHost.call("sessionList").getOrThrow()
+            val items = runCatching { org.json.JSONArray(listJson) }.getOrNull()
                 ?: return@runCatching emptyList()
             val sessions = ArrayList<Session>()
             for (i in 0 until items.length()) {
                 val o = items.optJSONObject(i) ?: continue
-                val lastUser = o.optJSONObject("projections")
-                    ?.optJSONObject("values")
-                    ?.optJSONObject("contextTimeline")
-                    ?.optString("lastUser")
-                    .orEmpty()
+                val cwd = o.optString("cwd")
+                val id = o.optString("sessionId")
+                if (id.isBlank()) continue
                 sessions += Session(
-                    id = o.optString("sessionId"),
-                    title = o.optString("title").ifBlank { lastUser.take(24) },
-                    cwd = o.optString("cwd"),
+                    id = id,
+                    title = o.optString("title").ifBlank { id.take(24) },
+                    cwd = cwd.ifBlank { "未命名工作区" },
                     running = o.optBoolean("running"),
                     updatedAt = o.optLong("updatedAt"),
                 )

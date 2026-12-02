@@ -86,6 +86,19 @@
   }
   window.closeRemote = function () { try { window.DshRemoteBridge.close() } catch (e) {} }
   window.DshRemoteEvents = function (json) { callHost('onEvent', [json]) }
+
+  window.bridgeCall = function (id, name, argsJson) {
+    try {
+      var fn = window.DshRemoteBridge[name]
+      if (typeof fn !== 'function') throw new Error('unknown bridge method: ' + name)
+      var args = JSON.parse(argsJson || '[]')
+      Promise.resolve(fn.apply(null, args))
+        .then(function (result) { callHost('onJsResult', [id, JSON.stringify(result === undefined ? null : result)]) })
+        .catch(function (e) { callHost('onJsError', [id, String(e && e.message || e)]) })
+    } catch (e) {
+      callHost('onJsError', [id, String(e && e.message || e)])
+    }
+  }
   document.addEventListener('DOMContentLoaded', function () { callHost('onReady', []) })
 </script>
 </body>

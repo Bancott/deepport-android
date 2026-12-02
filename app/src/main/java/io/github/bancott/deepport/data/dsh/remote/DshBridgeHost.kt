@@ -34,6 +34,12 @@ object DshBridgeHost {
     private val rpcResult = ConcurrentHashMap<Int, String>()
     private val rpcError = ConcurrentHashMap<Int, String>()
     private var nextRpcId = 1
+    private val jsLatch = ConcurrentHashMap<Int, CountDownLatch>()
+    private val jsResult = ConcurrentHashMap<Int, String>()
+    private val jsError = ConcurrentHashMap<Int, String>()
+    private var nextJsId = 1
+    @Volatile
+    var frameListener: ((String) -> Unit)? = null
 
     @Volatile
     private var connectDone = CountDownLatch(1)
@@ -114,6 +120,24 @@ object DshBridgeHost {
         web?.let { view -> main.post { view.evaluateJavascript("closeRemote()", null) } }
     }
 
+    fun call(name: String, args: org.json.JSONArray = org.json.JSONArray()): Result<String> {
+        val view = web ?: return Result.failure(IllegalStateException("bridge 未初始化"))
+        val id = synchronized(this) { nextJsId++ }
+        val latch = CountDownLatch(1)
+        jsLatch[id] = latch
+        val script = "bridgeCall($id, ${JSONObject.quote(name)}, ${JSONObject.quote(args.toString())})"
+        main.post { view.evaluateJavascript(script, null) }
+        val done = latch.await(30, TimeUnit.SECONDS)
+        jsLatch.remove(id)
+        val error = jsError.remove(id)
+        val result = jsResult.remove(id)
+        return when {
+            !done -> Result.failure(IllegalStateException("调用超时: $name"))
+            error != null -> Result.failure(IllegalStateException(error))
+            else -> Result.success(result.orEmpty())
+        }
+    }
+
     fun openWs(id: String, url: String) {
         val request = Request.Builder().url(url).build()
         val socket = http.newWebSocket(request, object : WebSocketListener() {
@@ -155,6 +179,23 @@ object DshBridgeHost {
     }
 
     private class Bridge {
+        @JavascriptInterface
+        fun onJsResult(id: Int, result: String) {
+            jsResult[id] = result
+            jsLatch[id]?.countDown()
+        }
+
+        @JavascriptInterface
+        fun onJsError(id: Int, error: String) {
+            jsError[id] = error
+            jsLatch[id]?.countDown()
+        }
+
+        @JavascriptInterface
+        fun onFrame(json: String) {
+            frameListener?.invoke(json)
+        }
+
         @JavascriptInterface
         fun wsOpen(id: String, url: String) = DshBridgeHost.openWs(id, url)
 
