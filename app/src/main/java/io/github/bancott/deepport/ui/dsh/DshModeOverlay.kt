@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -90,6 +91,27 @@ fun DshModeOverlay(onExit: () -> Unit) {
 
     LaunchedEffect(Unit) {
         if (workspaces.isEmpty() && !loading) loadList()
+        DshRepository.presets(context).onSuccess { json ->
+            runCatching {
+                val root = org.json.JSONObject(json)
+                val arr = root.optJSONArray("items")
+                    ?: root.optJSONArray("presets")
+                    ?: org.json.JSONArray(json)
+                val out = ArrayList<Pair<String, String>>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val id = o.optString("id").ifBlank { o.optString("name") }
+                    val name = o.optString("name").ifBlank { id }
+                    if (id.isNotBlank()) out += id to name
+                }
+                presetOptions = out
+                if (out.isNotEmpty()) {
+                    val standard = out.firstOrNull { it.second.contains("标准") } ?: out.first()
+                    presetId = standard.first
+                    presetLabel = standard.second
+                }
+            }
+        }
     }
     LaunchedEffect(workspaces) {
         if (selectedCwd == null && workspaces.isNotEmpty()) selectedCwd = workspaces.first().path
@@ -375,55 +397,24 @@ fun DshModeOverlay(onExit: () -> Unit) {
                 Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    EmptyChip(
-                        text = selectedCwd?.substringAfterLast('\\')?.ifBlank { null } ?: "选择工作区",
-                        onClick = { showDrawer = true },
-                    )
-                    EmptyChip(
-                        text = presetLabel,
-                        onClick = {
-                            scope.launch {
-                                DshRepository.presets(context).onSuccess { json ->
-                                    val root = org.json.JSONObject(json)
-                                    val arr = root.optJSONArray("items")
-                                        ?: root.optJSONArray("presets")
-                                        ?: org.json.JSONArray(json)
-                                    val out = ArrayList<Pair<String, String>>()
-                                    for (i in 0 until arr.length()) {
-                                        val o = arr.optJSONObject(i) ?: continue
-                                        val id = o.optString("id").ifBlank { o.optString("name") }
-                                        val name = o.optString("name").ifBlank { id }
-                                        if (id.isNotBlank()) out += id to name
-                                    }
-                                    presetOptions = out
-                                    showPresets = true
-                                }.onFailure { error = it.message }
-                            }
-                        },
-                    )
-                }
-                if (error != null) {
-                    Text(
-                        text = error.orEmpty(),
-                        style = DsText.caption.copy(fontSize = 13.sp),
-                        color = colors.textSecondary,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-                    )
-                }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(
                         Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(
-                            text = "探索未至之地",
-                            style = DsText.h1.copy(fontSize = 20.sp),
-                            color = colors.textPrimary,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_deepseek_whale),
+                                contentDescription = null,
+                                modifier = Modifier.size(30.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "探索未至之地",
+                                style = DsText.h1.copy(fontSize = 20.sp),
+                                color = colors.textPrimary,
+                            )
+                        }
                         Spacer(Modifier.height(18.dp))
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -431,10 +422,12 @@ fun DshModeOverlay(onExit: () -> Unit) {
                         ) {
                             EmptyChip(
                                 text = (selectedCwd?.substringAfterLast('\\')?.ifBlank { null } ?: "选择工作区"),
+                                iconRes = R.drawable.ic_folder_outline_20,
                                 onClick = { showDrawer = true },
                             )
                             EmptyChip(
                                 text = presetLabel,
+                                iconRes = R.drawable.ic_enhance_outline_20,
                                 onClick = {
                                     scope.launch {
                                         DshRepository.presets(context).onSuccess { json ->
@@ -575,7 +568,7 @@ private fun formatTokens(value: Long): String = when {
 }
 
 @Composable
-private fun EmptyChip(text: String, onClick: () -> Unit) {
+private fun EmptyChip(text: String, iconRes: Int? = null, onClick: () -> Unit) {
     val colors = DsTheme.colors
     Row(
         Modifier
@@ -584,6 +577,10 @@ private fun EmptyChip(text: String, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (iconRes != null) {
+            SvgIcon(iconRes, tint = colors.textSecondary, size = 14.dp)
+            Spacer(Modifier.width(6.dp))
+        }
         Text(text = text, style = DsText.caption.copy(fontSize = 13.sp), color = colors.textPrimary)
     }
 }
