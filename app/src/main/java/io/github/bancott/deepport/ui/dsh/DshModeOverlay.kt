@@ -174,6 +174,41 @@ fun DshModeOverlay(onExit: () -> Unit) {
         }
     }
 
+    fun cyclePermission() {
+        permissionIndex = (permissionIndex + 1) % PERMISSION_LABELS.size
+        val session = current ?: return
+        scope.launch {
+            DshRepository.selectPermission(context, session.id, PERMISSION_PRESETS[permissionIndex])
+                .onFailure { error = it.message }
+        }
+    }
+
+    fun openModelPicker() {
+        val session = current ?: return
+        scope.launch {
+            DshRepository.models(context, session.id).onSuccess { json ->
+                val root = org.json.JSONObject(json)
+                val providers = root.optJSONArray("providers") ?: root.optJSONArray("items")
+                val out = ArrayList<Pair<String, String>>()
+                if (providers != null) {
+                    for (i in 0 until providers.length()) {
+                        val provider = providers.optJSONObject(i) ?: continue
+                        val pid = provider.optString("id").ifBlank { provider.optString("provider") }
+                        val models = provider.optJSONArray("models") ?: continue
+                        for (j in 0 until models.length()) {
+                            val m = models.optJSONObject(j) ?: continue
+                            val mid = m.optString("id").ifBlank { m.optString("model") }
+                            val name = m.optString("name").ifBlank { mid }
+                            if (mid.isNotBlank()) out += pid to (mid + "|" + name)
+                        }
+                    }
+                }
+                modelOptions = out
+                showModels = true
+            }.onFailure { error = it.message }
+        }
+    }
+
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
     }
@@ -272,72 +307,18 @@ fun DshModeOverlay(onExit: () -> Unit) {
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp),
             )
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                EmptyChip(
-                    text = "权限：" + PERMISSION_LABELS[permissionIndex],
-                    onClick = {
-                        permissionIndex = (permissionIndex + 1) % PERMISSION_LABELS.size
-                        current?.let { session ->
-                            scope.launch {
-                                DshRepository.selectPermission(
-                                    context,
-                                    session.id,
-                                    PERMISSION_PRESETS[permissionIndex],
-                                ).onFailure { error = it.message }
-                            }
-                        }
-                    },
-                )
-                EmptyChip(
-                    text = "模型：" + ((current?.model ?: "").ifBlank { "默认" }),
-                    onClick = {
-                        val session = current ?: return@EmptyChip
-                        scope.launch {
-                            DshRepository.models(context, session.id).onSuccess { json ->
-                                val root = org.json.JSONObject(json)
-                                val providers = root.optJSONArray("providers")
-                                    ?: root.optJSONArray("items")
-                                val out = ArrayList<Pair<String, String>>()
-                                if (providers != null) {
-                                    for (i in 0 until providers.length()) {
-                                        val provider = providers.optJSONObject(i) ?: continue
-                                        val pid = provider.optString("id").ifBlank { provider.optString("provider") }
-                                        val models = provider.optJSONArray("models") ?: continue
-                                        for (j in 0 until models.length()) {
-                                            val m = models.optJSONObject(j) ?: continue
-                                            val mid = m.optString("id").ifBlank { m.optString("model") }
-                                            val name = m.optString("name").ifBlank { mid }
-                                            if (mid.isNotBlank()) out += pid to (mid + "|" + name)
-                                        }
-                                    }
-                                }
-                                modelOptions = out
-                                showModels = true
-                            }.onFailure { error = it.message }
-                        }
-                    },
-                )
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("发消息…", style = DsText.caption) },
-                    maxLines = 4,
-                )
-                TextButton(enabled = input.isNotBlank() && !sending, onClick = { send() }) { Text("发送") }
-            }
+            DshInputCard(
+                value = input,
+                onValueChange = { input = it },
+                placeholder = "发消息…",
+                permissionLabel = "权限：" + PERMISSION_LABELS[permissionIndex],
+                onPermissionClick = { cyclePermission() },
+                modelLabel = "模型：" + ((current?.model ?: "").ifBlank { "默认" }),
+                onModelClick = { openModelPicker() },
+                sending = sending,
+                onSend = { send() },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
         } else if (showList) {
             // 会话列表
             when {
@@ -399,22 +380,18 @@ fun DshModeOverlay(onExit: () -> Unit) {
                     EmptyChip(text = "Agent 模式", onClick = {})
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        OutlinedTextField(
-                            value = input,
-                            onValueChange = { input = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("发消息或选择会话…", style = DsText.caption) },
-                            maxLines = 5,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(enabled = input.isNotBlank(), onClick = {
-                                showList = true
-                                error = "请先选择一个会话再发送"
-                            }) { Text("发送") }
-                        }
-                    }
+                    DshInputCard(
+                        value = input,
+                        onValueChange = { input = it },
+                        placeholder = "发消息或选择会话…",
+                        permissionLabel = "权限：工作区写入",
+                        onPermissionClick = { cyclePermission() },
+                        modelLabel = "模型：默认",
+                        onModelClick = { openModelPicker() },
+                        sending = sending,
+                        onSend = { send() },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
                 }
             }
         }
