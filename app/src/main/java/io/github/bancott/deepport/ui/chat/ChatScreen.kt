@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
@@ -24,12 +25,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import io.github.bancott.deepport.ui.common.AppText as Text
 import androidx.compose.runtime.Composable
@@ -43,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +66,7 @@ import io.github.bancott.deepport.ui.common.SvgIcon
 import io.github.bancott.deepport.ui.common.SpeakerGlyph
 import io.github.bancott.deepport.ui.common.SpeakerWaveGlyph
 import io.github.bancott.deepport.ui.theme.DeepSeekTheme
+import io.github.bancott.deepport.ui.theme.DsDimen
 import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
 
@@ -160,6 +166,10 @@ fun ChatScreen(
     // 但插值仍需要它当起点；不能在点加号那一刻去读——那时 clearFocus 已生效，很可能读到 0。
     var lastNonZeroIme by remember { mutableIntStateOf(0) }
     var dshPermission by remember { mutableIntStateOf(1) }
+    var dshWorkspace by remember { mutableStateOf("选择工作区") }
+    var dshPreset by remember { mutableStateOf("标准模式") }
+    var showPermissionMenu by remember { mutableStateOf(false) }
+    val dshRepo = io.github.bancott.deepport.data.dsh.remote.DshRepository
     LaunchedEffect(imeBottomPx) {
         if (imeBottomPx > lastImePx) attachOpen = false
         if (imeBottomPx > 0) lastNonZeroIme = imeBottomPx
@@ -171,6 +181,29 @@ fun ChatScreen(
         if (drawerOpen) {
             attachOpen = false
             focusManager.clearFocus()
+        }
+    }
+
+    LaunchedEffect(dshMode) {
+        if (dshMode) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                dshRepo.load(context).onSuccess { list ->
+                    dshWorkspace = list.firstOrNull()?.path?.substringAfterLast('\\')?.ifBlank { null } ?: "选择工作区"
+                }
+                dshRepo.presets(context).onSuccess { json ->
+                    runCatching {
+                        val root = org.json.JSONObject(json)
+                        val arr = root.optJSONArray("items") ?: root.optJSONArray("presets") ?: org.json.JSONArray(json)
+                        val names = ArrayList<String>()
+                        for (i in 0 until arr.length()) {
+                            val o = arr.optJSONObject(i) ?: continue
+                            names += o.optString("name").ifBlank { o.optString("id") }
+                        }
+                        names.firstOrNull { it.contains("标准") }?.let { dshPreset = it }
+                            ?: names.firstOrNull()?.let { dshPreset = it }
+                    }
+                }
+            }
         }
     }
 
@@ -235,7 +268,7 @@ fun ChatScreen(
                     onStop = onStop,
                     dshMode = dshMode,
                     permissionLabel = DSH_PERMISSIONS[dshPermission],
-                    onPermissionClick = { dshPermission = (dshPermission + 1) % DSH_PERMISSIONS.size },
+                    onPermissionClick = { showPermissionMenu = true },
                     modelInitial = "默",
                     onModelClick = {},
                 )
@@ -307,13 +340,52 @@ fun ChatScreen(
                 if (state.isEmpty) {
                     if (dshMode) {
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().imePadding(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            EmptyState(greeting = state.greeting, dshMode = true)
-                            Spacer(Modifier.height(28.dp))
-                            inputBarSlot(Modifier)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_deepseek_whale),
+                                    contentDescription = "DeepSeek",
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(44.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = "探索未至之境",
+                                    style = DsText.display,
+                                    color = colors.textPrimary,
+                                )
+                            }
+                            Spacer(Modifier.height(22.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = DsDimen.InputHorizontalPadding + 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
+                                DshSelector(text = dshWorkspace, iconRes = R.drawable.ic_folder_outline_20) {}
+                                DshSelector(text = dshPreset, iconRes = R.drawable.ic_enhance_outline_20) {}
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Box {
+                                inputBarSlot(Modifier)
+                                DropdownMenu(
+                                    expanded = showPermissionMenu,
+                                    onDismissRequest = { showPermissionMenu = false },
+                                ) {
+                                    DSH_PERMISSIONS.forEachIndexed { index, label ->
+                                        DropdownMenuItem(
+                                            text = { Text(label) },
+                                            onClick = {
+                                                dshPermission = index
+                                                showPermissionMenu = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     } else {
                         EmptyState(greeting = state.greeting)
@@ -485,6 +557,27 @@ fun ChatScreen(
                 onOpen = { url -> onOpenSource(url) },
             )
         }
+    }
+}
+
+@Composable
+private fun DshSelector(text: String, iconRes: Int, onClick: () -> Unit) {
+    val colors = DsTheme.colors
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SvgIcon(iconRes, tint = colors.textSecondary, size = 15.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            style = DsText.caption.copy(fontSize = 14.sp),
+            color = colors.textPrimary,
+            maxLines = 1,
+        )
     }
 }
 
