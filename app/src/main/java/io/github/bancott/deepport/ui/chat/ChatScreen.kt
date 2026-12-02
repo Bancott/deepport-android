@@ -172,6 +172,7 @@ fun ChatScreen(
     var dshWorkspace by remember { mutableStateOf("选择工作区") }
     var dshPreset by remember { mutableStateOf("标准模式") }
     var showPermissionMenu by remember { mutableStateOf(false) }
+    var dshPlayKey by remember { mutableIntStateOf(0) }
     val dshRepo = io.github.bancott.deepport.data.dsh.remote.DshRepository
     LaunchedEffect(imeBottomPx) {
         if (imeBottomPx > lastImePx) attachOpen = false
@@ -354,6 +355,19 @@ fun ChatScreen(
                         label = "dshEmptySwitch",
                     ) { isDsh ->
                     if (isDsh) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) { dshPlayKey++ },
+                        ) {
+                            HomeWhale(
+                                color = colors.textPrimary,
+                                playKey = dshPlayKey,
+                                modifier = Modifier.matchParentSize(),
+                            )
                         Column(
                             modifier = Modifier.fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -373,6 +387,7 @@ fun ChatScreen(
                                     color = colors.textPrimary,
                                 )
                             }
+                        }
                         }
                     } else {
                         EmptyState(greeting = state.greeting)

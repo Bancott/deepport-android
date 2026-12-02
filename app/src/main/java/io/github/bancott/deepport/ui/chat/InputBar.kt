@@ -528,12 +528,10 @@ private fun ActionRow(
 
         if (dshMode) {
             DsAssistChip(
-                label = permissionLabel,
+                label = "权限管理",
                 selected = true,
                 onClick = onPermissionClick,
                 iconRes = R.raw.chip_globe,
-                fixedWidth = 132.dp,
-                marquee = true,
             )
         } else {
             DsAssistChip(
