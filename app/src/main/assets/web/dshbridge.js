@@ -30710,6 +30710,14 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (!alpha) throw new Error("not connected");
     return alpha.sessionSelectModel(sessionId, { provider, model, ...effort ? { reasoningEffort: effort } : {} });
   }
+  async function agentPresets() {
+    if (!alpha) throw new Error("not connected");
+    return alpha.agentPresetList();
+  }
+  async function selectPreset(sessionId, preset) {
+    if (!alpha) throw new Error("not connected");
+    return alpha.agentPresetSelect(sessionId, preset);
+  }
   async function close() {
     try {
       if (alpha) await alpha.close(false);
@@ -30723,7 +30731,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     core = null;
     secure = null;
   }
-  window.DshRemoteBridge = { connect, rpc, close, sessionList, sessionHistory, sessionPrompt, sessionMessages, sessionPromptText, sessionCreate, sessionModels, selectPermission, selectModel };
+  window.DshRemoteBridge = { connect, rpc, close, sessionList, sessionHistory, sessionPrompt, sessionMessages, sessionPromptText, sessionCreate, sessionModels, selectPermission, selectModel, agentPresets, selectPreset };
 })();
 /*! Bundled license information:
 

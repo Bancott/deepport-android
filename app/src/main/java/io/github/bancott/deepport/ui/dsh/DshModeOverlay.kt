@@ -59,6 +59,10 @@ fun DshModeOverlay(onExit: () -> Unit) {
     var showDrawer by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedCwd by remember { mutableStateOf<String?>(null) }
+    var showPresets by remember { mutableStateOf(false) }
+    var presetOptions by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var presetId by remember { mutableStateOf<String?>(null) }
+    var presetLabel by remember { mutableStateOf("Agent 模式") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var workspaces by remember { mutableStateOf<List<DshRepository.Workspace>>(emptyList()) }
@@ -144,6 +148,9 @@ fun DshModeOverlay(onExit: () -> Unit) {
                     updatedAt = System.currentTimeMillis(),
                 )
                 current = session
+                presetId?.let { pid ->
+                    DshRepository.selectPreset(context, session.id, pid).onFailure { error = it.message }
+                }
             }
             messages = messages + DshRepository.Message("user", text, "")
             DshRepository.send(context, session.id, text).onFailure { error = it.message }
@@ -391,7 +398,28 @@ fun DshModeOverlay(onExit: () -> Unit) {
                         text = selectedCwd?.substringAfterLast('\\')?.ifBlank { null } ?: "选择工作区",
                         onClick = { showDrawer = true },
                     )
-                    EmptyChip(text = "Agent 模式", onClick = {})
+                    EmptyChip(
+                        text = presetLabel,
+                        onClick = {
+                            scope.launch {
+                                DshRepository.presets(context).onSuccess { json ->
+                                    val root = org.json.JSONObject(json)
+                                    val arr = root.optJSONArray("items")
+                                        ?: root.optJSONArray("presets")
+                                        ?: org.json.JSONArray(json)
+                                    val out = ArrayList<Pair<String, String>>()
+                                    for (i in 0 until arr.length()) {
+                                        val o = arr.optJSONObject(i) ?: continue
+                                        val id = o.optString("id").ifBlank { o.optString("name") }
+                                        val name = o.optString("name").ifBlank { id }
+                                        if (id.isNotBlank()) out += id to name
+                                    }
+                                    presetOptions = out
+                                    showPresets = true
+                                }.onFailure { error = it.message }
+                            }
+                        },
+                    )
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     DshInputCard(
@@ -460,6 +488,41 @@ fun DshModeOverlay(onExit: () -> Unit) {
                 open(session)
             },
             onDismiss = { showDrawer = false },
+        )
+    }
+
+    if (showPresets) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showPresets = false },
+            title = { Text("选择模式", color = colors.textPrimary) },
+            text = {
+                LazyColumn(Modifier.height(300.dp)) {
+                    items(presetOptions) { (id, name) ->
+                        Text(
+                            text = name,
+                            style = DsText.body.copy(fontSize = 15.sp),
+                            color = colors.textPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showPresets = false
+                                    presetId = id
+                                    presetLabel = name
+                                    current?.let { session ->
+                                        scope.launch {
+                                            DshRepository.selectPreset(context, session.id, id)
+                                                .onFailure { error = it.message }
+                                        }
+                                    }
+                                }
+                                .padding(vertical = 10.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPresets = false }) { Text("关闭") }
+            },
         )
     }
 }

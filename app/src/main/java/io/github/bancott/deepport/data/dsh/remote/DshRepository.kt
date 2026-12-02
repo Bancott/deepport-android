@@ -140,4 +140,19 @@ object DshRepository {
             Unit
         }
     }
+
+    suspend fun presets(context: Context): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            DshBridgeHost.call("agentPresets").getOrThrow()
+        }
+    }
+
+    suspend fun selectPreset(context: Context, sessionId: String, preset: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            DshBridgeHost.call("selectPreset", JSONArray().put(sessionId).put(preset)).getOrThrow()
+            Unit
+        }
+    }
 }
