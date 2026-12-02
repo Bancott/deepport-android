@@ -90,7 +90,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // 初始化顺序原因：问候语放这里（greetingOptions 已初始化）
         _state.value = _state.value.copy(greeting = nextGreeting())
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { store.pruneOrphanAttachments() }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { store.maintainStorage() }
         // 朗读状态回灌到 UiState（加载/播放/结束），失败原因交给界面 toast
         viewModelScope.launch {
             tts.state.collect { state ->

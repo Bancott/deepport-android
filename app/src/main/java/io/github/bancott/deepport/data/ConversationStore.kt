@@ -83,6 +83,72 @@ class ConversationStore(context: Context) {
         migrateLegacyIfNeeded()
     }
 
+    /**
+     * 启动时的存储维护（IO 线程调用）：
+     * 1. 存量 jpg 图片原地压缩到长边 2048/85；
+     * 2. 删除无引用附件与临时文件；
+     * 3. app_webview 超过 40MB 时清缓存子目录。
+     */
+    fun maintainStorage(keep: Set<String> = emptySet()) {
+        runCatching {
+            val messages = dao.loadMessages()
+            val referenced = messages
+                .flatMap { entity ->
+                    val arr = entity.attachmentsJson?.let { runCatching { JSONArray(it) }.getOrNull() }
+                    parseAttachments(arr).mapNotNull { it.path }
+                }
+                .toMutableSet()
+            referenced += keep
+
+            val dirs = listOf(
+                File(appContext.filesDir, "attachments"),
+                File(appContext.cacheDir, "attachments"),
+            )
+            dirs.forEach { dir ->
+                dir.listFiles()?.forEach { file ->
+                    when {
+                        file.name.startsWith("tmp-") -> file.delete()
+                        file.absolutePath !in referenced -> file.delete()
+                        file.extension.lowercase() in setOf("jpg", "jpeg") && file.length() > 300_000 ->
+                            compressLegacyImage(file)
+                    }
+                }
+            }
+
+            val webViewDir = File(appContext.dataDir, "app_webview")
+            if (dirSize(webViewDir) > 40L * 1024 * 1024) {
+                listOf("Cache", "Code Cache", "GPUCache", "Service Worker").forEach {
+                    File(webViewDir, it).deleteRecursively()
+                }
+            }
+        }
+    }
+
+    private fun compressLegacyImage(file: File) {
+        val temp = File(file.parentFile, "tmp-" + file.name)
+        runCatching {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 2048) sample *= 2
+            val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            val bitmap = android.graphics.BitmapFactory.decodeFile(file.absolutePath, options) ?: return
+            temp.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+            bitmap.recycle()
+            if (temp.length() in 1 until file.length()) {
+                file.delete()
+                temp.renameTo(file)
+            } else {
+                temp.delete()
+            }
+        }.onFailure { temp.delete() }
+    }
+
+    private fun dirSize(dir: File): Long = runCatching {
+        dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }.getOrDefault(0L)
+
     /** 删除没有被任何消息引用的附件文件（keep 为当前待发送、尚未入库的路径） */
     fun pruneOrphanAttachments(keep: Set<String> = emptySet()) {
         runCatching {

@@ -585,11 +585,15 @@ private fun attachmentImageUrl(context: Context, path: String?): String {
 }
 
 private fun attachmentResponse(context: Context, path: String?): WebResourceResponse {
-    val root = File(context.filesDir, "attachments").canonicalFile
+    val roots = listOf(
+        File(context.filesDir, "attachments").canonicalFile,
+        File(context.cacheDir, "attachments").canonicalFile,
+    )
     val file = path?.let { runCatching { File(it).canonicalFile }.getOrNull() }
+    val allowed = file != null && roots.any { file.path.startsWith(it.path + File.separator) }
     if (
         file == null ||
-        !file.path.startsWith(root.path + File.separator) ||
+        !allowed ||
         !file.isFile
     ) {
         return WebResourceResponse(
