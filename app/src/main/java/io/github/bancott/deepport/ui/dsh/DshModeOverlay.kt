@@ -47,6 +47,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val PERMISSION_LABELS = listOf("只读", "工作区写入", "完全访问")
+private val PERMISSION_PRESETS = listOf("read-only", "workspace-write", "danger-full-access")
+
 @Composable
 fun DshModeOverlay(onExit: () -> Unit) {
     val colors = DsTheme.colors
@@ -60,6 +63,7 @@ fun DshModeOverlay(onExit: () -> Unit) {
     var messages by remember { mutableStateOf<List<DshRepository.Message>>(emptyList()) }
     var input by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    var permissionIndex by remember { mutableStateOf(1) }
     val listState = rememberLazyListState()
 
     fun loadList() {
@@ -104,15 +108,31 @@ fun DshModeOverlay(onExit: () -> Unit) {
         val text = input.trim()
         if (text.isEmpty() || sending) return
         input = ""
-        messages = messages + DshRepository.Message("user", text, "")
         sending = true
         scope.launch {
-            val session = current
+            var session = current
             if (session == null) {
-                DshRepository.load(context).onFailure { error = it.message }
-                sending = false
-                return@launch
+                val cwd = workspaces.firstOrNull()?.path
+                if (cwd == null) {
+                    DshRepository.load(context)
+                        .onSuccess { workspaces = it }
+                        .onFailure { error = it.message }
+                    sending = false
+                    return@launch
+                }
+                val created = DshRepository.createSession(context, cwd)
+                created.onFailure { error = it.message; sending = false; return@launch }
+                val id = created.getOrThrow()
+                session = DshRepository.Session(
+                    id = id,
+                    title = text.take(20),
+                    cwd = cwd,
+                    running = true,
+                    updatedAt = System.currentTimeMillis(),
+                )
+                current = session
             }
+            messages = messages + DshRepository.Message("user", text, "")
             DshRepository.send(context, session.id, text).onFailure { error = it.message }
             withContext(Dispatchers.IO) {
                 DshRepository.messages(context, session.id).onSuccess { messages = it }
@@ -246,6 +266,32 @@ fun DshModeOverlay(onExit: () -> Unit) {
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp),
             )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EmptyChip(
+                    text = "权限：" + PERMISSION_LABELS[permissionIndex],
+                    onClick = {
+                        permissionIndex = (permissionIndex + 1) % PERMISSION_LABELS.size
+                        current?.let { session ->
+                            scope.launch {
+                                DshRepository.selectPermission(
+                                    context,
+                                    session.id,
+                                    PERMISSION_PRESETS[permissionIndex],
+                                ).onFailure { error = it.message }
+                            }
+                        }
+                    },
+                )
+                EmptyChip(
+                    text = "模型：" + ((current?.model ?: "").ifBlank { "默认" }),
+                    onClick = {},
+                )
+            }
             Row(
                 Modifier
                     .fillMaxWidth()

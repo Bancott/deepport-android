@@ -107,4 +107,37 @@ object DshRepository {
             Unit
         }
     }
+
+    suspend fun createSession(context: Context, cwd: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            val json = DshBridgeHost.call("sessionCreate", JSONArray().put(cwd)).getOrThrow()
+            JSONObject(json).optString("sessionId")
+        }
+    }
+
+    suspend fun selectPermission(context: Context, sessionId: String, preset: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            DshBridgeHost.call("selectPermission", JSONArray().put(sessionId).put(preset)).getOrThrow()
+            Unit
+        }
+    }
+
+    suspend fun models(context: Context, sessionId: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            DshBridgeHost.call("sessionModels", JSONArray().put(sessionId)).getOrThrow()
+        }
+    }
+
+    suspend fun selectModel(context: Context, sessionId: String, provider: String, model: String, effort: String?): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            val args = JSONArray().put(sessionId).put(provider).put(model)
+            if (effort != null) args.put(effort)
+            DshBridgeHost.call("selectModel", args).getOrThrow()
+            Unit
+        }
+    }
 }
