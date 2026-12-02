@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -79,6 +81,7 @@ fun ChatScreen(
     onNewChatClick: () -> Unit = {},
     onToggleSpeechOutput: () -> Unit = {},
     onToggleDsh: () -> Unit = {},
+    dshMode: Boolean = false,
     /** 朗读中再点顶栏按钮：立即停止朗读 */
     onStopSpeaking: () -> Unit = {},
     onTextChange: (String) -> Unit = {},
@@ -156,6 +159,7 @@ fun ChatScreen(
     // 持续记录"最近一次非零的键盘高度"。键盘收起时 ime 会归零，
     // 但插值仍需要它当起点；不能在点加号那一刻去读——那时 clearFocus 已生效，很可能读到 0。
     var lastNonZeroIme by remember { mutableIntStateOf(0) }
+    var dshPermission by remember { mutableIntStateOf(1) }
     LaunchedEffect(imeBottomPx) {
         if (imeBottomPx > lastImePx) attachOpen = false
         if (imeBottomPx > 0) lastNonZeroIme = imeBottomPx
@@ -195,6 +199,48 @@ fun ChatScreen(
             .fillMaxSize()
             .background(colors.bg),
     ) {
+    val inputBarSlot: @Composable (Modifier) -> Unit = { barModifier ->
+                DsInputBar(
+        modifier = barModifier,
+                    state = state.input,
+                    generating = state.isGenerating,
+                    attachOpen = attachOpen,
+                    editing = state.editing != null,
+                    onCancelEdit = onCancelEdit,
+                    onTextChange = onTextChange,
+                    onToggleDeepThinking = onToggleDeepThinking,
+                    onToggleSmartSearch = onToggleSmartSearch,
+                    onAttachClick = {
+                        if (attachOpen) {
+                            attachOpen = false
+                        } else {
+                            // 先收键盘再开面板：键盘还在时开面板会被 ime 变化逻辑立刻关掉
+                            focusManager.clearFocus()
+                            attachOpen = true
+                        }
+                    },
+                    onRemoveAttachment = onRemoveAttachment,
+                    onToggleMode = onToggleInputMode,
+                    onDismissTranscribedNotice = onDismissTranscribedNotice,
+                    onVoiceStart = onVoiceStart,
+                    onVoiceCancelChange = onVoiceCancelChange,
+                    onVoiceEnd = onVoiceEnd,
+                    // 发送后如果输入栏是被顶起来的状态（键盘弹着 / 附件面板展开），先收起再发，
+                    // 让消息列表立刻占满下半屏，而不是停在半截。
+                    onSend = {
+                        if (attachOpen) attachOpen = false
+                        focusManager.clearFocus()
+                        onSend()
+                    },
+                    onStop = onStop,
+                    dshMode = dshMode,
+                    permissionLabel = DSH_PERMISSIONS[dshPermission],
+                    onPermissionClick = { dshPermission = (dshPermission + 1) % DSH_PERMISSIONS.size },
+                    modelInitial = "默",
+                    onModelClick = {},
+                )
+    }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -259,7 +305,19 @@ fun ChatScreen(
                     .fillMaxWidth(),
             ) {
                 if (state.isEmpty) {
-                    EmptyState(greeting = state.greeting)
+                    if (dshMode) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            EmptyState(greeting = state.greeting, dshMode = true)
+                            Spacer(Modifier.height(28.dp))
+                            inputBarSlot(Modifier)
+                        }
+                    } else {
+                        EmptyState(greeting = state.greeting)
+                    }
                 } else {
                     // 批次 A：整个消息区换成一个 WebView，网页自己滚动（不再有多个 WebView 抢手势）
                     WebChatList(
@@ -319,43 +377,13 @@ fun ChatScreen(
                 }
             }
 
-            DsInputBar(
-                modifier = Modifier
-                    .padding(bottom = inputBottomPadding)
-                    // 录音时保持挂载（手势不中断），视觉上让位给全屏录音样式
-                    .alpha(if (voiceRecording) 0f else 1f),
-                state = state.input,
-                generating = state.isGenerating,
-                attachOpen = attachOpen,
-                editing = state.editing != null,
-                onCancelEdit = onCancelEdit,
-                onTextChange = onTextChange,
-                onToggleDeepThinking = onToggleDeepThinking,
-                onToggleSmartSearch = onToggleSmartSearch,
-                onAttachClick = {
-                    if (attachOpen) {
-                        attachOpen = false
-                    } else {
-                        // 先收键盘再开面板：键盘还在时开面板会被 ime 变化逻辑立刻关掉
-                        focusManager.clearFocus()
-                        attachOpen = true
-                    }
-                },
-                onRemoveAttachment = onRemoveAttachment,
-                onToggleMode = onToggleInputMode,
-                onDismissTranscribedNotice = onDismissTranscribedNotice,
-                onVoiceStart = onVoiceStart,
-                onVoiceCancelChange = onVoiceCancelChange,
-                onVoiceEnd = onVoiceEnd,
-                // 发送后如果输入栏是被顶起来的状态（键盘弹着 / 附件面板展开），先收起再发，
-                // 让消息列表立刻占满下半屏，而不是停在半截。
-                onSend = {
-                    if (attachOpen) attachOpen = false
-                    focusManager.clearFocus()
-                    onSend()
-                },
-                onStop = onStop,
-            )
+            if (!(dshMode && state.isEmpty)) {
+                inputBarSlot(
+                    Modifier
+                        .padding(bottom = inputBottomPadding)
+                        .alpha(if (voiceRecording) 0f else 1f),
+                )
+            }
 
             AnimatedVisibility(
                 visible = panelVisible,
@@ -460,9 +488,12 @@ fun ChatScreen(
     }
 }
 
+private val DSH_PERMISSIONS = listOf("仅可查看", "工作区内修改", "完全权限")
+
 @Composable
-private fun EmptyState(greeting: String) {
+private fun EmptyState(greeting: String, dshMode: Boolean = false) {
     val colors = DsTheme.colors
+    val displayGreeting = if (dshMode) "探索未至之境" else greeting
     // 官方首页的鲸鱼：点空白处游一次；这里再自动游一次，进新对话就能看到
     var playKey by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -483,22 +514,34 @@ private fun EmptyState(greeting: String) {
             modifier = Modifier.matchParentSize(),
         )
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (dshMode) Modifier.wrapContentSize() else Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_deepseek_whale),
-                contentDescription = "DeepSeek",
-                tint = colors.primary,
-                modifier = Modifier.size(44.dp),
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = greeting,
-                style = DsText.display,
-                color = colors.textPrimary,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_deepseek_whale),
+                    contentDescription = "DeepSeek",
+                    tint = if (dshMode) colors.textPrimary else colors.primary,
+                    modifier = Modifier.size(44.dp),
+                )
+                if (dshMode) {
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = displayGreeting,
+                        style = DsText.display,
+                        color = colors.textPrimary,
+                    )
+                }
+            }
+            if (!dshMode) {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = displayGreeting,
+                    style = DsText.display,
+                    color = colors.textPrimary,
+                )
+            }
         }
     }
 }

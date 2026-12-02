@@ -559,19 +559,7 @@ private fun ActionRow(
                 onClick = onModelClick,
                 size = 32.dp,
             ) {
-                Box(
-                    Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(colors.surface2),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = modelInitial,
-                        style = DsText.caption.copy(fontSize = 13.sp),
-                        color = colors.textPrimary,
-                    )
-                }
+                PlusCircleGlyph(color = colors.textPrimary, iconSize = 26.dp)
             }
             Spacer(Modifier.width(12.dp))
         }
