@@ -75,16 +75,24 @@ fun DshMessageBubble(message: DshRepository.Message) {
                 Spacer(Modifier.height(6.dp))
             }
         }
-        SelectionContainer {
-            Text(
+        if (isUser) {
+            SelectionContainer {
+                Text(
+                    text = message.text,
+                    style = DsText.body.copy(fontSize = 15.sp),
+                    color = colors.textPrimary,
+                    modifier = Modifier
+                        .background(colors.primaryContainer, RoundedCornerShape(14.dp))
+                        .combinedClickable(onClick = {}, onLongClick = { copy() })
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                )
+            }
+        } else {
+            DshMarkdown(
                 text = message.text,
-                style = DsText.body.copy(fontSize = 15.sp),
-                color = colors.textPrimary,
                 modifier = Modifier
-                    .background(
-                        if (isUser) colors.primaryContainer else colors.surface1,
-                        RoundedCornerShape(14.dp),
-                    )
+                    .fillMaxWidth()
+                    .background(colors.surface1, RoundedCornerShape(14.dp))
                     .combinedClickable(onClick = {}, onLongClick = { copy() })
                     .padding(horizontal = 12.dp, vertical = 9.dp),
             )
