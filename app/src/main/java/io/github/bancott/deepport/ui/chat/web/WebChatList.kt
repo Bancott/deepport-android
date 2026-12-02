@@ -232,6 +232,7 @@ fun WebChatList(
         modifier = modifier.fillMaxSize(),
         factory = { ctx ->
             ChatWeb.obtain(ctx).also { view ->
+                WebViewHolder.current = java.lang.ref.WeakReference(view)
                 view.setBackgroundColor(colors.bg.toArgb())
                 webView = view
             }

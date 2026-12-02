@@ -23,7 +23,10 @@ import java.util.UUID
 class AttachmentStore(context: Context) {
 
     private val app = context.applicationContext
+    /** 文档类附件（需要长期保留） */
     private val dir: File = File(app.filesDir, "attachments").apply { mkdirs() }
+    /** 图片展示副本（可被系统回收，缺失时界面显示占位） */
+    private val imageCacheDir: File = File(app.cacheDir, "attachments").apply { mkdirs() }
 
     /** 从 content:// 或 file:// 导入 */
     fun importUri(uri: Uri): AttachmentUi? {
@@ -72,7 +75,8 @@ class AttachmentStore(context: Context) {
             isImage -> "jpg"
             else -> name.substringAfterLast('.', "").lowercase().take(8).ifBlank { "bin" }
         }
-        val target = File(dir, "$hash.$ext")
+        val targetDir = if (isImage) imageCacheDir else dir
+        val target = File(targetDir, "$hash.$ext")
         runCatching {
             if (target.exists()) {
                 source.delete()
@@ -100,7 +104,7 @@ class AttachmentStore(context: Context) {
 
     /** 压到长边 2048、JPEG 85；失败或没有变小就保留原文件 */
     private fun compressImage(source: File): File {
-        val out = File(dir, "tmp-" + UUID.randomUUID().toString().take(8) + ".jpg")
+        val out = File(imageCacheDir, "tmp-" + UUID.randomUUID().toString().take(8) + ".jpg")
         return try {
             val bitmap = decodeScaled(source) ?: return source
             out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }

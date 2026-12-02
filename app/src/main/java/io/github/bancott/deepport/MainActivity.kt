@@ -142,6 +142,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // 内存/缓存压力大时清一次 WebView 缓存，避免 app_webview 无限增长
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            runCatching {
+                io.github.bancott.deepport.ui.chat.web.WebViewHolder.current?.get()?.clearCache(true)
+            }
+        }
+    }
+
     override fun onDestroy() {
         // WebView 绑在当前 Activity 的 context 上，Activity 走了就必须销毁，不能跨实例复用
         ChatWeb.destroy()

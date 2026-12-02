@@ -93,9 +93,14 @@ class ConversationStore(context: Context) {
                 }
                 .toMutableSet()
             referenced += keep
-            val dir = File(appContext.filesDir, "attachments")
-            dir.listFiles()?.forEach { file ->
-                if (file.absolutePath !in referenced) file.delete()
+            val dirs = listOf(
+                File(appContext.filesDir, "attachments"),
+                File(appContext.cacheDir, "attachments"),
+            )
+            dirs.forEach { dir ->
+                dir.listFiles()?.forEach { file ->
+                    if (file.absolutePath !in referenced) file.delete()
+                }
             }
         }
     }
