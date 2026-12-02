@@ -90,6 +90,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // 初始化顺序原因：问候语放这里（greetingOptions 已初始化）
         _state.value = _state.value.copy(greeting = nextGreeting())
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { store.pruneOrphanAttachments() }
         // 朗读状态回灌到 UiState（加载/播放/结束），失败原因交给界面 toast
         viewModelScope.launch {
             tts.state.collect { state ->
@@ -198,11 +199,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteConversation(id: String) {
         store.delete(id)
         if (id == currentId) newChat()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            store.pruneOrphanAttachments(_state.value.input.attachments.mapNotNull { it.path }.toSet())
+        }
     }
 
     fun deleteConversations(ids: Collection<String>) {
         ids.forEach { store.delete(it) }
         if (ids.contains(currentId)) newChat()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            store.pruneOrphanAttachments(_state.value.input.attachments.mapNotNull { it.path }.toSet())
+        }
     }
 
     fun renameConversation(id: String, newTitle: String) {

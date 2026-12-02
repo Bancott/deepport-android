@@ -9,6 +9,7 @@ import io.github.bancott.deepport.ui.chat.SourceItem
 import io.github.bancott.deepport.ui.chat.TokenUsage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -73,12 +74,30 @@ data class StoredConversation(
  */
 class ConversationStore(context: Context) {
 
-    private val prefs = context.applicationContext
+    private val appContext = context.applicationContext
+    private val prefs = appContext
         .getSharedPreferences("ds_conversations", Context.MODE_PRIVATE)
-    private val dao = ChatDatabase.get(context.applicationContext).chatDao()
+    private val dao = ChatDatabase.get(appContext).chatDao()
 
     init {
         migrateLegacyIfNeeded()
+    }
+
+    /** 删除没有被任何消息引用的附件文件（keep 为当前待发送、尚未入库的路径） */
+    fun pruneOrphanAttachments(keep: Set<String> = emptySet()) {
+        runCatching {
+            val referenced = dao.loadMessages()
+                .flatMap { entity ->
+                    val arr = entity.attachmentsJson?.let { runCatching { JSONArray(it) }.getOrNull() }
+                    parseAttachments(arr).mapNotNull { it.path }
+                }
+                .toMutableSet()
+            referenced += keep
+            val dir = File(appContext.filesDir, "attachments")
+            dir.listFiles()?.forEach { file ->
+                if (file.absolutePath !in referenced) file.delete()
+            }
+        }
     }
 
     /** 全部会话：置顶优先（按置顶时间倒序），其余按更新时间倒序 */
