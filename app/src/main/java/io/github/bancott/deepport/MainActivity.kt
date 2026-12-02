@@ -244,7 +244,12 @@ private fun App(isDark: Boolean) {
     var showDshTest by remember { mutableStateOf(false) }
     var dshMode by remember { mutableStateOf(false) }
     if (dshMode) {
-        io.github.bancott.deepport.ui.dsh.DshModeOverlay(onExit = { dshMode = false })
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { dshMode = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            io.github.bancott.deepport.ui.dsh.DshModeOverlay(onExit = { dshMode = false })
+        }
     }
     if (showDshTest) {
         io.github.bancott.deepport.ui.settings.DshRemoteTestDialog(onDismiss = { showDshTest = false })
