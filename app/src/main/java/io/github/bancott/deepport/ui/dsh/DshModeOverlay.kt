@@ -55,7 +55,6 @@ fun DshModeOverlay(onExit: () -> Unit) {
     val colors = DsTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var showList by remember { mutableStateOf(false) }
     var showDrawer by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedCwd by remember { mutableStateOf<String?>(null) }
@@ -91,14 +90,10 @@ fun DshModeOverlay(onExit: () -> Unit) {
     LaunchedEffect(workspaces) {
         if (selectedCwd == null && workspaces.isNotEmpty()) selectedCwd = workspaces.first().path
     }
-    LaunchedEffect(showList, showDrawer) {
-        if ((showList || showDrawer) && workspaces.isEmpty() && !loading) loadList()
-    }
 
     fun open(session: DshRepository.Session) {
         current = session
         messages = emptyList()
-        showList = false
         scope.launch {
             DshRepository.messages(context, session.id).onSuccess { messages = it }
         }
@@ -262,28 +257,7 @@ fun DshModeOverlay(onExit: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item { Spacer(Modifier.height(8.dp)) }
-                items(messages) { message ->
-                    val isUser = message.role == "user"
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
-                    ) {
-                        Text(
-                            text = if (isUser) message.text else buildString {
-                                if (message.thinking.isNotBlank() && message.text.isBlank()) append(message.thinking)
-                                else append(message.text)
-                            },
-                            style = DsText.body.copy(fontSize = 15.sp),
-                            color = colors.textPrimary,
-                            modifier = Modifier
-                                .background(
-                                    if (isUser) colors.primaryContainer else colors.surface1,
-                                    RoundedCornerShape(14.dp),
-                                )
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                        )
-                    }
-                }
+                items(messages) { message -> DshMessageBubble(message) }
                 if (sending) {
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
@@ -337,53 +311,6 @@ fun DshModeOverlay(onExit: () -> Unit) {
                 onSend = { send() },
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
-        } else if (showList) {
-            // 会话列表
-            when {
-                loading -> Column(
-                    Modifier.fillMaxSize().padding(top = 120.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CircularProgressIndicator(color = colors.primary)
-                    Spacer(Modifier.height(12.dp))
-                    Text("正在连接 DSH…", style = DsText.caption, color = colors.textSecondary)
-                }
-                error != null -> Text(
-                    text = error.orEmpty(),
-                    style = DsText.caption.copy(fontSize = 14.sp),
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(20.dp),
-                )
-                else -> LazyColumn(Modifier.fillMaxSize()) {
-                    workspaces.forEach { workspace ->
-                        item(key = "w-${workspace.path}") {
-                            Text(
-                                text = workspace.path.substringAfterLast('\\').ifBlank { workspace.path },
-                                style = DsText.caption.copy(fontSize = 13.sp),
-                                color = colors.textSecondary,
-                                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp),
-                            )
-                        }
-                        items(workspace.sessions, key = { it.id }) { session ->
-                            Column(
-                                Modifier.fillMaxWidth().clickable { open(session) }
-                                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                            ) {
-                                Text(
-                                    text = session.title,
-                                    style = DsText.body.copy(fontSize = 15.sp),
-                                    color = colors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (session.running) {
-                                    Text("运行中", style = DsText.caption.copy(fontSize = 12.sp), color = colors.primary)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         } else {
             // 空态：工作区/模式在上，输入栏居中
             Column(
