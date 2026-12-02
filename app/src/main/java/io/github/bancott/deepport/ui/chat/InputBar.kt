@@ -528,7 +528,7 @@ private fun ActionRow(
 
         if (dshMode) {
             DsAssistChip(
-                label = "权限：" + permissionLabel,
+                label = "权限管理",
                 selected = true,
                 onClick = onPermissionClick,
                 iconRes = R.raw.chip_globe,
