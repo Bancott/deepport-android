@@ -1,4 +1,4 @@
-﻿import java.util.Properties
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -104,6 +104,8 @@ dependencies {
     // 本地持久化：Room（会话元数据 + 消息树）+ KSP 编译期代码生成
     implementation("androidx.room:room-runtime:2.7.1")
     implementation("androidx.room:room-ktx:2.7.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
     ksp("androidx.room:room-compiler:2.7.1")
 
     // 应用内相机（拍照 → 附件）

@@ -73,6 +73,7 @@ fun SettingsScreen(
     onPersonalization: () -> Unit = {},
     onVoiceTone: () -> Unit = {},
     onAbout: () -> Unit = {},
+    onDshTest: () -> Unit = {},
     onLogout: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -190,6 +191,11 @@ fun SettingsScreen(
                     "关于 DeepPort",
                     value = BuildConfig.VERSION_NAME,
                     onClick = onAbout,
+                )
+                SettingsRow(
+                    R.drawable.ic_redirect_regular,
+                    "DSH 远程（测试）",
+                    onClick = onDshTest,
                 )
                 SettingsRow(
                     R.drawable.ic_download_outline_20,

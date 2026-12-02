@@ -240,6 +240,10 @@ private fun App(isDark: Boolean) {
     var deleteTarget by remember { mutableStateOf<ConversationUi?>(null) }
     var showAppearance by remember { mutableStateOf(false) }
     var showLanguage by remember { mutableStateOf(false) }
+    var showDshTest by remember { mutableStateOf(false) }
+    if (showDshTest) {
+        io.github.bancott.deepport.ui.settings.DshRemoteTestDialog(onDismiss = { showDshTest = false })
+    }
     var webTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showCamera by remember { mutableStateOf(false) }
     var showVoiceTone by remember { mutableStateOf(false) }
@@ -607,6 +611,7 @@ private fun App(isDark: Boolean) {
             onLanguage = { showLanguage = true },
             onVoiceTone = { showVoiceTone = true },
             onAbout = { navPush(Screen.About) },
+            onDshTest = { showDshTest = true },
             // 充值要走「真浏览器」：支付 scheme 唤起、return_url 回跳、浏览器 Cookie 仓都只有
             // Custom Tabs / 系统浏览器具备，内置 WebView 里付不出去（详见 WebScreen 顶部说明）。
             onRecharge = {
