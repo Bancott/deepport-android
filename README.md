@@ -12,7 +12,6 @@
 DeepPort（深渡）是一个轻量的第三方 DeepSeek Android 客户端：Kotlin + Jetpack Compose + Material 3，单 Activity，聊天消息由 WebView 渲染 Markdown / 代码块 / 表格 / 公式。
 
 包名：`io.github.bancott.deepport`
-视觉与交互基线：官方 DeepSeek 2.8.0 (297) 安卓版（小米 14 / 1200×2670 / 3.0x）。
 
 ## 功能
 
