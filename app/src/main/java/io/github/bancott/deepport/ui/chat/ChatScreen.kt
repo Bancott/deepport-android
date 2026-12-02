@@ -55,6 +55,7 @@ import io.github.bancott.deepport.ui.chat.web.WebChatList
 import io.github.bancott.deepport.ui.common.CircleIconButton
 import io.github.bancott.deepport.ui.common.DeepSeekTopBar
 import io.github.bancott.deepport.ui.common.NewChatGlyph
+import io.github.bancott.deepport.ui.common.SvgIcon
 import io.github.bancott.deepport.ui.common.SpeakerGlyph
 import io.github.bancott.deepport.ui.common.SpeakerWaveGlyph
 import io.github.bancott.deepport.ui.theme.DeepSeekTheme
@@ -77,6 +78,7 @@ fun ChatScreen(
     drawerOpen: Boolean = false,
     onNewChatClick: () -> Unit = {},
     onToggleSpeechOutput: () -> Unit = {},
+    onToggleDsh: () -> Unit = {},
     /** 朗读中再点顶栏按钮：立即停止朗读 */
     onStopSpeaking: () -> Unit = {},
     onTextChange: (String) -> Unit = {},
@@ -208,6 +210,13 @@ fun ChatScreen(
                 // 空闲时仍是官方三态喇叭图标。
                 val reading = state.readingState != ReadAloudState.Idle
                 val speechOn = state.isSpeechOutputOn
+                CircleIconButton(
+                    contentDescription = "切换到 DSH 远程",
+                    onClick = onToggleDsh,
+                ) {
+                    SvgIcon(R.drawable.ic_redirect_regular, tint = colors.textPrimary, size = 22.dp)
+                }
+                Spacer(Modifier.width(8.dp))
                 CircleIconButton(
                     contentDescription = if (speechOn) "关闭自动朗读" else "开启自动朗读",
                     ripple = false,

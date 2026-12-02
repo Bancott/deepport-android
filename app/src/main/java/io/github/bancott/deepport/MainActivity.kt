@@ -242,6 +242,10 @@ private fun App(isDark: Boolean) {
     var showAppearance by remember { mutableStateOf(false) }
     var showLanguage by remember { mutableStateOf(false) }
     var showDshTest by remember { mutableStateOf(false) }
+    var dshMode by remember { mutableStateOf(false) }
+    if (dshMode) {
+        io.github.bancott.deepport.ui.dsh.DshModeOverlay(onExit = { dshMode = false })
+    }
     if (showDshTest) {
         io.github.bancott.deepport.ui.settings.DshRemoteTestDialog(onDismiss = { showDshTest = false })
     }
@@ -690,6 +694,7 @@ private fun App(isDark: Boolean) {
                 menuDescription = if (drawerOpen) "关闭会话列表" else "打开会话列表",
                 onNewChatClick = { vm.newChat() },
                 onToggleSpeechOutput = { vm.toggleSpeechOutput() },
+                onToggleDsh = { dshMode = true },
                 onTextChange = { vm.updateInput(it) },
                 onToggleDeepThinking = { vm.toggleDeepThinking() },
                 onToggleSmartSearch = { vm.toggleSmartSearch() },
