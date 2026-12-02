@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.Popup
 import io.github.bancott.deepport.ui.common.AppText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -371,18 +373,29 @@ fun ChatScreen(
                             Spacer(Modifier.height(10.dp))
                             Box {
                                 inputBarSlot(Modifier)
-                                DropdownMenu(
-                                    expanded = showPermissionMenu,
-                                    onDismissRequest = { showPermissionMenu = false },
-                                ) {
-                                    DSH_PERMISSIONS.forEachIndexed { index, label ->
-                                        DropdownMenuItem(
-                                            text = { Text(label) },
-                                            onClick = {
-                                                dshPermission = index
-                                                showPermissionMenu = false
-                                            },
-                                        )
+                                if (showPermissionMenu) {
+                                    Popup(
+                                        alignment = Alignment.TopStart,
+                                        offset = androidx.compose.ui.unit.IntOffset(8, -232),
+                                        onDismissRequest = { showPermissionMenu = false },
+                                        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.width(180.dp),
+                                            shape = RoundedCornerShape(MenuCorner),
+                                            color = colors.surface3,
+                                            shadowElevation = 8.dp,
+                                        ) {
+                                            Column {
+                                                DSH_PERMISSION_ACTIONS.forEachIndexed { index, item ->
+                                                    if (index > 0) SessionMenuDivider()
+                                                    SessionMenuItem(item.first, item.second) {
+                                                        dshPermission = index
+                                                        showPermissionMenu = false
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -580,6 +593,12 @@ private fun DshSelector(text: String, iconRes: Int, onClick: () -> Unit) {
         )
     }
 }
+
+private val DSH_PERMISSION_ACTIONS = listOf(
+    "仅可查看" to R.drawable.ic_select_outline,
+    "工作区内修改" to R.drawable.ic_edit_outline_20,
+    "完全权限" to R.drawable.ic_share_outline_20,
+)
 
 private val DSH_PERMISSIONS = listOf("仅可查看", "工作区内修改", "完全权限")
 
