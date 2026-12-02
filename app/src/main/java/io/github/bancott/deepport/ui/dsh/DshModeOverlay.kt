@@ -58,6 +58,7 @@ fun DshModeOverlay(onExit: () -> Unit) {
     var showList by remember { mutableStateOf(false) }
     var showDrawer by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedCwd by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var workspaces by remember { mutableStateOf<List<DshRepository.Workspace>>(emptyList()) }
@@ -80,6 +81,12 @@ fun DshModeOverlay(onExit: () -> Unit) {
         }
     }
 
+    LaunchedEffect(Unit) {
+        if (workspaces.isEmpty() && !loading) loadList()
+    }
+    LaunchedEffect(workspaces) {
+        if (selectedCwd == null && workspaces.isNotEmpty()) selectedCwd = workspaces.first().path
+    }
     LaunchedEffect(showList, showDrawer) {
         if ((showList || showDrawer) && workspaces.isEmpty() && !loading) loadList()
     }
@@ -118,7 +125,7 @@ fun DshModeOverlay(onExit: () -> Unit) {
         scope.launch {
             var session = current
             if (session == null) {
-                val cwd = workspaces.firstOrNull()?.path
+                val cwd = selectedCwd ?: workspaces.firstOrNull()?.path
                 if (cwd == null) {
                     DshRepository.load(context)
                         .onSuccess { workspaces = it }
@@ -376,7 +383,10 @@ fun DshModeOverlay(onExit: () -> Unit) {
                     Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    EmptyChip(text = "默认工作区", onClick = { showDrawer = true })
+                    EmptyChip(
+                        text = selectedCwd?.substringAfterLast('\\')?.ifBlank { null } ?: "选择工作区",
+                        onClick = { showDrawer = true },
+                    )
                     EmptyChip(text = "Agent 模式", onClick = {})
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
