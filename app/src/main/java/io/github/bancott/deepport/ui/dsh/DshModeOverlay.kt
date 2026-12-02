@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -118,6 +119,32 @@ fun DshModeOverlay(onExit: () -> Unit) {
             }
             sending = false
             poll(session.id)
+        }
+    }
+
+    // 订阅 bridge 事件：当前会话有活动时立即刷新消息（比定时轮询更接近实时）
+    DisposableEffect(current?.id) {
+        val sessionId = current?.id
+        if (sessionId == null) {
+            io.github.bancott.deepport.data.dsh.remote.DshBridgeHost.eventListener = null
+        } else {
+            var lastRefresh = 0L
+            io.github.bancott.deepport.data.dsh.remote.DshBridgeHost.eventListener = { json ->
+                val now = System.currentTimeMillis()
+                if (json.contains(sessionId) && now - lastRefresh > 700) {
+                    lastRefresh = now
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            io.github.bancott.deepport.data.dsh.remote.DshRepository
+                                .messages(context, sessionId)
+                                .onSuccess { messages = it }
+                        }
+                    }
+                }
+            }
+        }
+        onDispose {
+            io.github.bancott.deepport.data.dsh.remote.DshBridgeHost.eventListener = null
         }
     }
 

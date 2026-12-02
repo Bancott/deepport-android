@@ -40,6 +40,8 @@ object DshBridgeHost {
     private var nextJsId = 1
     @Volatile
     var frameListener: ((String) -> Unit)? = null
+    @Volatile
+    var eventListener: ((String) -> Unit)? = null
 
     @Volatile
     private var connectDone = CountDownLatch(1)
@@ -239,7 +241,9 @@ object DshBridgeHost {
         }
 
         @JavascriptInterface
-        fun onEvent(json: String) { /* 后续接流式事件 */ }
+        fun onEvent(json: String) {
+            DshBridgeHost.eventListener?.invoke(json)
+        }
 
         @JavascriptInterface
         fun onLog(text: String) { /* 调试日志 */ }
