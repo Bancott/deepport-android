@@ -50,6 +50,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -101,6 +103,7 @@ fun DsInputBar(
     onPermissionClick: () -> Unit = {},
     modelInitial: String = "默",
     onModelClick: () -> Unit = {},
+    onPermissionBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
     val colors = DsTheme.colors
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -199,6 +202,7 @@ fun DsInputBar(
                 onPermissionClick = onPermissionClick,
                 modelInitial = modelInitial,
                 onModelClick = onModelClick,
+                onPermissionBounds = onPermissionBounds,
             )
         }
         }
@@ -511,6 +515,7 @@ private fun ActionRow(
     onPermissionClick: () -> Unit,
     modelInitial: String,
     onModelClick: () -> Unit,
+    onPermissionBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
     val colors = DsTheme.colors
     Row(
@@ -527,12 +532,18 @@ private fun ActionRow(
         Spacer(Modifier.width(8.dp))
 
         if (dshMode) {
-            DsAssistChip(
-                label = "权限管理",
-                selected = true,
-                onClick = onPermissionClick,
-                iconRes = R.raw.chip_globe,
-            )
+            Box(
+                Modifier.onGloballyPositioned { onPermissionBounds(it.boundsInWindow()) },
+            ) {
+                DsAssistChip(
+                    label = permissionLabel,
+                    selected = true,
+                    onClick = onPermissionClick,
+                    iconRes = R.raw.chip_globe,
+                    fixedWidth = 104.dp,
+                    marquee = true,
+                )
+            }
         } else {
             DsAssistChip(
                 label = "智能搜索",

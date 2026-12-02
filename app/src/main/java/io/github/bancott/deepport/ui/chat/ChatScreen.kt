@@ -52,6 +52,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -173,6 +176,8 @@ fun ChatScreen(
     var dshPreset by remember { mutableStateOf("标准模式") }
     var showPermissionMenu by remember { mutableStateOf(false) }
     var dshPlayKey by remember { mutableIntStateOf(0) }
+    var permissionBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var inputBarBoxBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val dshRepo = io.github.bancott.deepport.data.dsh.remote.DshRepository
     LaunchedEffect(imeBottomPx) {
         if (imeBottomPx > lastImePx) attachOpen = false
@@ -203,7 +208,8 @@ fun ChatScreen(
                             val o = arr.optJSONObject(i) ?: continue
                             names += o.optString("name").ifBlank { o.optString("id") }
                         }
-                        names.firstOrNull { it.contains("标准") }?.let { dshPreset = it }
+                        val label = names.firstOrNull { it.contains("标准") } ?: names.firstOrNull()?.let { raw -> when (raw) { "standard" -> "标准模式"; "plan" -> "计划模式"; "ask" -> "问答模式"; else -> raw } }
+                        label?.let { dshPreset = it }
                             ?: names.firstOrNull()?.let { dshPreset = it }
                     }
                 }
@@ -273,6 +279,7 @@ fun ChatScreen(
                     dshMode = dshMode,
                     permissionLabel = DSH_PERMISSIONS[dshPermission],
                     onPermissionClick = { showPermissionMenu = true },
+                    onPermissionBounds = { permissionBounds = it },
                     modelInitial = "默",
                     onModelClick = {},
                 )
@@ -463,16 +470,30 @@ fun ChatScreen(
                     DshSelector(text = dshPreset, iconRes = R.drawable.ic_enhance_outline_20) {}
                 }
             }
-            Box {
+            Box(
+                Modifier.onGloballyPositioned { inputBarBoxBounds = it.boundsInWindow() },
+            ) {
                 inputBarSlot(
                     Modifier
                         .padding(bottom = inputBottomPadding)
                         .alpha(if (voiceRecording) 0f else 1f),
                 )
                 if (showPermissionMenu) {
+                    val bounds = permissionBounds
+                    val box = inputBarBoxBounds
+                    val menuWidthPx = with(density) { 180.dp.toPx() }
+                    val menuHeightPx = with(density) { (48.dp * 3).toPx() }
+                    val gapPx = with(density) { 8.dp.toPx() }
                     Popup(
                         alignment = Alignment.TopStart,
-                        offset = androidx.compose.ui.unit.IntOffset(16, -240),
+                        offset = if (bounds != null && box != null) {
+                            androidx.compose.ui.unit.IntOffset(
+                                (bounds.center.x - box.left - menuWidthPx / 2f).toInt(),
+                                (bounds.top - box.top - menuHeightPx - gapPx).toInt(),
+                            )
+                        } else {
+                            androidx.compose.ui.unit.IntOffset(16, -240)
+                        },
                         onDismissRequest = { showPermissionMenu = false },
                         properties = androidx.compose.ui.window.PopupProperties(focusable = true),
                     ) {

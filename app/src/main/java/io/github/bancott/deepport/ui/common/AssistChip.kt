@@ -84,7 +84,7 @@ fun DsAssistChip(
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = if (fixedWidth != null) Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE) else Modifier,
+            modifier = if (fixedWidth != null) Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, repeatDelayMillis = 1500) else Modifier,
         )
     }
 }
