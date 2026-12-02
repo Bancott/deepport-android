@@ -22,13 +22,28 @@ object DshRemoteProbe {
             val host = hosts.first()
             val control = RemoteControl(auth, identity)
             val ok = control.connect(host)
-            val result = buildString {
+            control.close()
+            val bridge = DshBridgeHost
+            bridge.init(context)
+            val connected = bridge.connect(identity, auth.accessToken, host)
+            val sessions = if (connected.isSuccess) {
+                val params = org.json.JSONObject()
+                    .put("endpoint", "session/list")
+                    .put("payload", org.json.JSONObject().put("args", org.json.JSONObject().put("_request", org.json.JSONObject())))
+                bridge.rpc("harness.remote.call", params)
+            } else Result.failure(connected.exceptionOrNull() ?: IllegalStateException("connect failed"))
+            buildString {
                 append("Host: ").append(host.name).append('\n')
                 append("harness: ").append(host.harnessVersion).append('\n')
-                append("控制通道: ").append(if (ok) "hello.ack 成功" else "失败 — " + (control.lastError ?: "超时"))
+                append("控制通道: ").append(if (ok) "hello.ack 成功" else "失败 — " + (control.lastError ?: "超时")).append('\n')
+                append("加密通道: ").append(if (connected.isSuccess) "Noise 握手成功" else "失败 — " + connected.exceptionOrNull()?.message).append('\n')
+                if (sessions.isSuccess) {
+                    val items = sessions.getOrNull()?.optJSONObject("value")?.optJSONArray("items")
+                    append("会话数: ").append(items?.length() ?: 0)
+                } else {
+                    append("session/list 失败: ").append(sessions.exceptionOrNull()?.message)
+                }
             }
-            control.close()
-            result
         }.getOrElse { "失败: " + (it.message ?: it.javaClass.simpleName) }
     }
 }

@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>dsh bridge</title></head>
+<body>
+<script src="dshbridge.js"></script>
+<script>
+  function callHost(name, args) {
+    try {
+      if (window.AndroidHost && window.AndroidHost[name]) {
+        window.AndroidHost[name].apply(window.AndroidHost, args)
+      }
+    } catch (e) {
+      if (window.AndroidHost && window.AndroidHost.onLog) window.AndroidHost.onLog('host call failed: ' + e)
+    }
+  }
+
+  window.connectRemote = function (optionsJson) {
+    var options = JSON.parse(optionsJson)
+    window.DshRemoteBridge.connect(options)
+      .then(function () { callHost('onConnectResult', [true, '']) })
+      .catch(function (e) { callHost('onConnectResult', [false, String(e && e.message || e)]) })
+  }
+
+  window.rpcCall = function (id, method, paramsJson) {
+    var params = JSON.parse(paramsJson || '{}')
+    window.DshRemoteBridge.rpc(method, params)
+      .then(function (result) { callHost('onRpcResult', [id, JSON.stringify(result === undefined ? null : result)]) })
+      .catch(function (e) { callHost('onRpcError', [id, String(e && e.message || e)]) })
+  }
+
+  window.closeRemote = function () {
+    try { window.DshRemoteBridge.close() } catch (e) {}
+  }
+
+  window.DshRemoteEvents = function (json) { callHost('onEvent', [json]) }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    callHost('onReady', [])
+  })
+</script>
+</body>
+</html>

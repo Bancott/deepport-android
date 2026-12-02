@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        io.github.bancott.deepport.data.dsh.remote.DshBridgeHost.init(this)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // 注意：这里不做 WebView 预热。窗口就绪前创建的 WebView 在之后挂到 AndroidView 上时
