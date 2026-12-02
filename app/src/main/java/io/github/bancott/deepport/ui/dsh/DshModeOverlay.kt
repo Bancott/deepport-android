@@ -100,7 +100,7 @@ fun DshModeOverlay(onExit: () -> Unit) {
                                 .padding(horizontal = 20.dp, vertical = 12.dp),
                         ) {
                             Text(
-                                text = session.id.take(24),
+                                text = session.title.ifBlank { session.id.take(24) },
                                 style = DsText.body.copy(fontSize = 15.sp),
                                 color = colors.textPrimary,
                                 maxLines = 1,

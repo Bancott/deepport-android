@@ -8,7 +8,7 @@ import org.json.JSONObject
 /** DSH 侧边栏数据：工作区（按 cwd 分组）与会话。 */
 object DshRepository {
 
-    data class Session(val id: String, val cwd: String, val running: Boolean, val updatedAt: Long)
+    data class Session(val id: String, val title: String, val cwd: String, val running: Boolean, val updatedAt: Long)
     data class Workspace(val path: String, val sessions: List<Session>)
 
     suspend fun load(context: Context, token: String? = null): Result<List<Workspace>> = withContext(Dispatchers.IO) {
@@ -37,8 +37,14 @@ object DshRepository {
             val sessions = ArrayList<Session>()
             for (i in 0 until items.length()) {
                 val o = items.optJSONObject(i) ?: continue
+                val lastUser = o.optJSONObject("projections")
+                    ?.optJSONObject("values")
+                    ?.optJSONObject("contextTimeline")
+                    ?.optString("lastUser")
+                    .orEmpty()
                 sessions += Session(
                     id = o.optString("sessionId"),
+                    title = o.optString("title").ifBlank { lastUser.take(24) },
                     cwd = o.optString("cwd"),
                     running = o.optBoolean("running"),
                     updatedAt = o.optLong("updatedAt"),
