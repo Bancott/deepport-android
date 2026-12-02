@@ -9,7 +9,17 @@ import org.json.JSONObject
 /** DSH 侧边栏与对话数据。 */
 object DshRepository {
 
-    data class Session(val id: String, val title: String, val cwd: String, val running: Boolean, val updatedAt: Long)
+    data class Session(
+        val id: String,
+        val title: String,
+        val cwd: String,
+        val running: Boolean,
+        val updatedAt: Long,
+        val turns: Int = 0,
+        val tokens: Long = 0L,
+        val contextWindow: Long = 0L,
+        val model: String = "",
+    )
     data class Workspace(val path: String, val sessions: List<Session>)
     data class Message(val role: String, val text: String, val thinking: String)
 
@@ -43,12 +53,24 @@ object DshRepository {
                 val o = items.optJSONObject(i) ?: continue
                 val id = o.optString("sessionId")
                 if (id.isBlank()) continue
+                val timeline = o.optJSONObject("projections")
+                    ?.optJSONObject("values")
+                    ?.optJSONObject("contextTimeline")
+                val counts = timeline?.optJSONObject("counts")
+                val total = timeline?.optJSONObject("current")?.optLong("total") ?: 0L
+                val window = timeline?.optLong("contextWindow") ?: 0L
+                val turns = counts?.optInt("turns") ?: 0
+                val model = timeline?.optString("model").orEmpty()
                 sessions += Session(
                     id = id,
                     title = o.optString("title").ifBlank { id.take(24) },
                     cwd = o.optString("cwd").ifBlank { "未命名工作区" },
                     running = o.optBoolean("running"),
                     updatedAt = o.optLong("updatedAt"),
+                    turns = turns,
+                    tokens = total,
+                    contextWindow = window,
+                    model = model,
                 )
             }
             sessions

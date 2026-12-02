@@ -218,8 +218,28 @@ fun DshModeOverlay(onExit: () -> Unit) {
                 }
             }
             // 底部信息行：轮数 / 消息数（后续换成 token 用量）
+            val stats = buildString {
+                append("${current?.turns ?: 0} 轮")
+                val tokens = current?.tokens ?: 0L
+                val window = current?.contextWindow ?: 0L
+                if (tokens > 0) {
+                    append(" · 上下文 ")
+                    append(formatTokens(tokens))
+                    if (window > 0) {
+                        append(" / ")
+                        append(formatTokens(window))
+                        append("（")
+                        append((tokens * 100 / window).toInt().coerceIn(0, 100))
+                        append("%）")
+                    }
+                }
+                if (!current?.model.isNullOrBlank()) {
+                    append(" · ")
+                    append(current?.model)
+                }
+            }
             Text(
-                text = "本轮已完成 · 共 ${messages.count { it.role == "assistant" }} 条回答",
+                text = stats,
                 style = DsText.caption.copy(fontSize = 12.sp),
                 color = colors.textTertiary,
                 modifier = Modifier
@@ -322,6 +342,12 @@ fun DshModeOverlay(onExit: () -> Unit) {
             }
         }
     }
+}
+
+private fun formatTokens(value: Long): String = when {
+    value >= 1_000_000 -> String.format(java.util.Locale.US, "%.1fM", value / 1_000_000.0)
+    value >= 1_000 -> String.format(java.util.Locale.US, "%.0fK", value / 1_000.0)
+    else -> value.toString()
 }
 
 @Composable
