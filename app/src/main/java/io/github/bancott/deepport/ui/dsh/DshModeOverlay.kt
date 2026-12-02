@@ -56,6 +56,8 @@ fun DshModeOverlay(onExit: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showList by remember { mutableStateOf(false) }
+    var showDrawer by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var workspaces by remember { mutableStateOf<List<DshRepository.Workspace>>(emptyList()) }
@@ -78,7 +80,9 @@ fun DshModeOverlay(onExit: () -> Unit) {
         }
     }
 
-    LaunchedEffect(showList) { if (showList && workspaces.isEmpty() && !loading) loadList() }
+    LaunchedEffect(showList, showDrawer) {
+        if ((showList || showDrawer) && workspaces.isEmpty() && !loading) loadList()
+    }
 
     fun open(session: DshRepository.Session) {
         current = session
@@ -181,7 +185,7 @@ fun DshModeOverlay(onExit: () -> Unit) {
     ) {
         DeepSeekTopBar(
             title = current?.title ?: "DSH 远程",
-            onMenuClick = { if (current != null) { current = null; messages = emptyList() } else showList = !showList },
+            onMenuClick = { if (current != null) { current = null; messages = emptyList() } else showDrawer = true },
             menuDescription = if (current != null) "返回" else "会话列表",
         ) {
             if (current != null) {
@@ -391,7 +395,7 @@ fun DshModeOverlay(onExit: () -> Unit) {
                     Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    EmptyChip(text = "默认工作区", onClick = { showList = true })
+                    EmptyChip(text = "默认工作区", onClick = { showDrawer = true })
                     EmptyChip(text = "Agent 模式", onClick = {})
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -448,6 +452,23 @@ fun DshModeOverlay(onExit: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = { showModels = false }) { Text("关闭") }
             },
+        )
+    }
+
+    if (showDrawer) {
+        DshSidebarDialog(
+            workspaces = workspaces,
+            loading = loading,
+            error = error,
+            expanded = expanded,
+            onToggleWorkspace = { path ->
+                expanded = if (path in expanded) expanded - path else expanded + path
+            },
+            onOpenSession = { session ->
+                showDrawer = false
+                open(session)
+            },
+            onDismiss = { showDrawer = false },
         )
     }
 }
