@@ -155,4 +155,22 @@ object DshRepository {
             Unit
         }
     }
+
+    suspend fun follow(context: Context, sessionId: String): Result<List<Message>> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            val json = DshBridgeHost.call("sessionFollow", JSONArray().put(sessionId).put(80)).getOrThrow()
+            val arr = JSONArray(json)
+            val out = ArrayList<Message>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                out += Message(
+                    role = o.optString("role"),
+                    text = o.optString("text"),
+                    thinking = o.optString("thinking"),
+                )
+            }
+            out
+        }
+    }
 }

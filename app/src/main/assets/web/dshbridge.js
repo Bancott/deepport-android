@@ -30718,6 +30718,19 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (!alpha) throw new Error("not connected");
     return alpha.agentPresetSelect(sessionId, preset);
   }
+  async function sessionFollow(sessionId, maxMessages) {
+    if (!alpha) throw new Error("not connected");
+    const page = await alpha.sessionHistory(sessionId, void 0, maxMessages || 80);
+    const out = [];
+    for (const entry of page.events) {
+      const ev = entry.event;
+      if (!ev) continue;
+      if (ev.type === "user/message" || ev.type === "assistant/message") {
+        for (const m of contentToMessages(ev)) out.push(m);
+      }
+    }
+    return out;
+  }
   async function close() {
     try {
       if (alpha) await alpha.close(false);
@@ -30731,7 +30744,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     core = null;
     secure = null;
   }
-  window.DshRemoteBridge = { connect, rpc, close, sessionList, sessionHistory, sessionPrompt, sessionMessages, sessionPromptText, sessionCreate, sessionModels, selectPermission, selectModel, agentPresets, selectPreset };
+  window.DshRemoteBridge = { connect, rpc, close, sessionList, sessionHistory, sessionPrompt, sessionMessages, sessionPromptText, sessionFollow, sessionCreate, sessionModels, selectPermission, selectModel, agentPresets, selectPreset };
 })();
 /*! Bundled license information:
 

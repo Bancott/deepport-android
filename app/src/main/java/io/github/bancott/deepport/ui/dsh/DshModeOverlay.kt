@@ -62,6 +62,8 @@ fun DshModeOverlay(onExit: () -> Unit) {
     var presetOptions by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var presetId by remember { mutableStateOf<String?>(null) }
     var presetLabel by remember { mutableStateOf("Agent 模式") }
+    var streamText by remember { mutableStateOf("") }
+    var streamThink by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var workspaces by remember { mutableStateOf<List<DshRepository.Workspace>>(emptyList()) }
@@ -94,8 +96,10 @@ fun DshModeOverlay(onExit: () -> Unit) {
     fun open(session: DshRepository.Session) {
         current = session
         messages = emptyList()
+        streamText = ""
+        streamThink = ""
         scope.launch {
-            DshRepository.messages(context, session.id).onSuccess { messages = it }
+            DshRepository.follow(context, session.id).onSuccess { messages = it }
         }
     }
 
@@ -121,6 +125,8 @@ fun DshModeOverlay(onExit: () -> Unit) {
         if (text.isEmpty() || sending) return
         input = ""
         sending = true
+        streamText = ""
+        streamThink = ""
         scope.launch {
             var session = current
             if (session == null) {
@@ -165,14 +171,47 @@ fun DshModeOverlay(onExit: () -> Unit) {
         } else {
             var lastRefresh = 0L
             io.github.bancott.deepport.data.dsh.remote.DshBridgeHost.eventListener = { json ->
-                val now = System.currentTimeMillis()
-                if (json.contains(sessionId) && now - lastRefresh > 700) {
-                    lastRefresh = now
-                    scope.launch {
-                        withContext(Dispatchers.IO) {
-                            io.github.bancott.deepport.data.dsh.remote.DshRepository
-                                .messages(context, sessionId)
-                                .onSuccess { messages = it }
+                runCatching {
+                    val payload = org.json.JSONObject(json)
+                        .optJSONObject("data")
+                        ?.optJSONObject("payload")
+                    val type = payload?.optString("type").orEmpty()
+                    if (payload != null && payload.optString("sessionId") == sessionId) {
+                        when (type) {
+                            "session/event" -> {
+                                val event = payload.optJSONObject("event")
+                                val eventType = event?.optString("type").orEmpty()
+                                if (eventType == "assistant/chunk") {
+                                    val chunk = event?.optJSONObject("data")?.optJSONObject("chunk")
+                                    val deltaType = chunk?.optString("type").orEmpty()
+                                    val text = chunk?.optString("text").orEmpty()
+                                    when (deltaType) {
+                                        "text-delta" -> streamText += text
+                                        "reasoning-delta" -> streamThink += text
+                                    }
+                                }
+                                if (eventType == "turn/end") {
+                                    streamText = ""
+                                    streamThink = ""
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            DshRepository.messages(context, sessionId).onSuccess { messages = it }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // 兜底：会话有活动但没收到增量时，限频刷新
+                    val now = System.currentTimeMillis()
+                    if (now - lastRefresh > 1500) {
+                        lastRefresh = now
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                io.github.bancott.deepport.data.dsh.remote.DshRepository
+                                    .messages(context, sessionId)
+                                    .onSuccess { messages = it }
+                            }
                         }
                     }
                 }
@@ -258,6 +297,17 @@ fun DshModeOverlay(onExit: () -> Unit) {
             ) {
                 item { Spacer(Modifier.height(8.dp)) }
                 items(messages) { message -> DshMessageBubble(message) }
+                if (streamText.isNotBlank() || streamThink.isNotBlank()) {
+                    item {
+                        DshMessageBubble(
+                            DshRepository.Message(
+                                role = "assistant",
+                                text = streamText,
+                                thinking = streamThink,
+                            ),
+                        )
+                    }
+                }
                 if (sending) {
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
