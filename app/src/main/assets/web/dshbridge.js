@@ -30660,6 +30660,40 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (!alpha) throw new Error("not connected");
     return alpha.sessionPrompt(sessionId, text);
   }
+  function contentToMessages(ev) {
+    const data2 = ev && ev.data;
+    if (!data2) return [];
+    const msg = data2.message;
+    const role = msg && msg.role;
+    if (role !== "user" && role !== "assistant") return [];
+    const content = msg.content || [];
+    let text = "";
+    let thinking = "";
+    for (const block of content) {
+      if (!block) continue;
+      if (block.type === "text") text += block.text || "";
+      if (block.type === "reasoning") thinking += block.text || "";
+    }
+    if (!text && !thinking) return [];
+    return [{ role, text, thinking, seq: ev.seq || 0 }];
+  }
+  async function sessionMessages(sessionId, maxMessages) {
+    if (!alpha) throw new Error("not connected");
+    const page = await alpha.sessionReadOnlyHistory(sessionId, maxMessages || 80);
+    const out = [];
+    for (const entry of page.events) {
+      const ev = entry.event;
+      if (!ev) continue;
+      if (ev.type === "user/message" || ev.type === "assistant/message") {
+        for (const m of contentToMessages(ev)) out.push(m);
+      }
+    }
+    return out;
+  }
+  async function sessionPromptText(sessionId, text) {
+    if (!alpha) throw new Error("not connected");
+    return alpha.sessionPrompt(sessionId, text);
+  }
   async function close() {
     try {
       if (alpha) await alpha.close(false);
@@ -30673,7 +30707,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     core = null;
     secure = null;
   }
-  window.DshRemoteBridge = { connect, rpc, close, sessionList, sessionHistory, sessionPrompt };
+  window.DshRemoteBridge = { connect, rpc, close, sessionList, sessionHistory, sessionPrompt, sessionMessages, sessionPromptText };
 })();
 /*! Bundled license information:
 
