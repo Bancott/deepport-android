@@ -355,7 +355,7 @@ fun ChatScreen(
                     ) { isDsh ->
                     if (isDsh) {
                         Column(
-                            modifier = Modifier.fillMaxSize().imePadding(),
+                            modifier = Modifier.fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
