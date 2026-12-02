@@ -5,6 +5,13 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString.Companion.toByteString
+import java.util.Base64
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
@@ -21,6 +28,8 @@ object DshBridgeHost {
     private var ready = false
     private var readyLatch = CountDownLatch(1)
 
+    private val http = OkHttpClient.Builder().build()
+    val sockets = ConcurrentHashMap<String, WebSocket>()
     private val rpcLatch = ConcurrentHashMap<Int, CountDownLatch>()
     private val rpcResult = ConcurrentHashMap<Int, String>()
     private val rpcError = ConcurrentHashMap<Int, String>()
@@ -44,8 +53,6 @@ object DshBridgeHost {
             readyLatch = CountDownLatch(1)
             view.loadUrl("file:///android_asset/web/dshbridge.html")
         }
-        // 最多等 8 秒，避免首次启动阻塞
-        readyLatch.await(8, TimeUnit.SECONDS)
     }
 
     fun connect(identity: RemoteIdentity, accessToken: String, host: RemoteAuth.HostInfo): Result<Unit> {
@@ -107,7 +114,65 @@ object DshBridgeHost {
         web?.let { view -> main.post { view.evaluateJavascript("closeRemote()", null) } }
     }
 
+    fun openWs(id: String, url: String) {
+        val request = Request.Builder().url(url).build()
+        val socket = http.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                dispatch(id, "open", "null")
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                dispatch(id, "message", JSONObject.quote(text))
+            }
+
+            override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
+                val b64 = Base64.getEncoder().encodeToString(bytes.toByteArray())
+                dispatch(id, "message", "window.__wsBytes(\"$b64\")")
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                sockets.remove(id)
+                dispatch(id, "close", "null")
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                sockets.remove(id)
+                dispatch(id, "close", "null")
+            }
+        })
+        sockets[id] = socket
+    }
+
+    private fun dispatch(id: String, type: String, payloadJs: String) {
+        web?.let { view ->
+            main.post {
+                view.evaluateJavascript(
+                    "window.__wsDispatch && window.__wsDispatch(${JSONObject.quote(id)}, ${JSONObject.quote(type)}, $payloadJs)",
+                    null,
+                )
+            }
+        }
+    }
+
     private class Bridge {
+        @JavascriptInterface
+        fun wsOpen(id: String, url: String) = DshBridgeHost.openWs(id, url)
+
+        @JavascriptInterface
+        fun wsSendText(id: String, text: String) {
+            DshBridgeHost.sockets[id]?.send(text)
+        }
+
+        @JavascriptInterface
+        fun wsSendBinary(id: String, base64: String) {
+            val bytes = Base64.getDecoder().decode(base64)
+            DshBridgeHost.sockets[id]?.send(bytes.toByteString())
+        }
+
+        @JavascriptInterface
+        fun wsClose(id: String, code: String, reason: String) {
+            DshBridgeHost.sockets.remove(id)?.close(code.toIntOrNull() ?: 1000, reason)
+        }
         @JavascriptInterface
         fun onReady() {
             ready = true

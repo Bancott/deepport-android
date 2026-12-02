@@ -2,41 +2,91 @@
 <html>
 <head><meta charset="utf-8"><title>dsh bridge</title></head>
 <body>
+<script>
+(function () {
+  var seq = 0
+  var sockets = {}
+  window.__wsDispatch = function (id, type, payload) {
+    var s = sockets[id]
+    if (!s) return
+    if (type === 'open') s.readyState = 1
+    if (type === 'close') s.readyState = 3
+    var ev = { type: type }
+    if (type === 'message') ev.data = payload
+    if (type === 'close') { ev.code = 1000; ev.reason = 'closed' }
+    s.dispatchEvent(ev)
+  }
+  function b64ToBytes(b64) {
+    var bin = atob(b64), out = new Uint8Array(bin.length)
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+    return out
+  }
+  function bytesToB64(bytes) {
+    var bin = '', arr = bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes
+    for (var i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i])
+    return btoa(bin)
+  }
+  function BridgeWebSocket(url) {
+    this.url = url
+    this.readyState = 0
+    this.binaryType = 'arraybuffer'
+    this._listeners = {}
+    this._id = 'ws' + (++seq)
+    sockets[this._id] = this
+    AndroidHost.wsOpen(this._id, url)
+  }
+  BridgeWebSocket.prototype.addEventListener = function (t, fn) {
+    (this._listeners[t] = this._listeners[t] || []).push(fn)
+  }
+  BridgeWebSocket.prototype.removeEventListener = function (t, fn) {
+    var a = this._listeners[t] || []
+    var i = a.indexOf(fn)
+    if (i >= 0) a.splice(i, 1)
+  }
+  BridgeWebSocket.prototype.dispatchEvent = function (ev) {
+    var a = this._listeners[ev.type] || []
+    for (var i = 0; i < a.length; i++) a[i].call(this, ev)
+    var h = this['on' + ev.type]
+    if (typeof h === 'function') h.call(this, ev)
+  }
+  BridgeWebSocket.prototype.send = function (data) {
+    if (typeof data === 'string') AndroidHost.wsSendText(this._id, data)
+    else AndroidHost.wsSendBinary(this._id, bytesToB64(data))
+  }
+  BridgeWebSocket.prototype.close = function (code, reason) {
+    AndroidHost.wsClose(this._id, String(code || 1000), String(reason || ''))
+    this.readyState = 3
+  }
+  BridgeWebSocket.CONNECTING = 0
+  BridgeWebSocket.OPEN = 1
+  BridgeWebSocket.CLOSING = 2
+  BridgeWebSocket.CLOSED = 3
+  window.WebSocket = BridgeWebSocket
+  window.__wsBytes = b64ToBytes
+})()
+</script>
 <script src="dshbridge.js"></script>
 <script>
   function callHost(name, args) {
     try {
-      if (window.AndroidHost && window.AndroidHost[name]) {
-        window.AndroidHost[name].apply(window.AndroidHost, args)
-      }
-    } catch (e) {
-      if (window.AndroidHost && window.AndroidHost.onLog) window.AndroidHost.onLog('host call failed: ' + e)
-    }
+      if (window.AndroidHost && window.AndroidHost[name]) window.AndroidHost[name].apply(window.AndroidHost, args)
+    } catch (e) {}
   }
-
   window.connectRemote = function (optionsJson) {
     var options = JSON.parse(optionsJson)
     window.DshRemoteBridge.connect(options)
       .then(function () { callHost('onConnectResult', [true, '']) })
       .catch(function (e) { callHost('onConnectResult', [false, String(e && e.message || e)]) })
   }
-
   window.rpcCall = function (id, method, paramsJson) {
     var params = JSON.parse(paramsJson || '{}')
     window.DshRemoteBridge.rpc(method, params)
       .then(function (result) { callHost('onRpcResult', [id, JSON.stringify(result === undefined ? null : result)]) })
       .catch(function (e) { callHost('onRpcError', [id, String(e && e.message || e)]) })
   }
-
-  window.closeRemote = function () {
-    try { window.DshRemoteBridge.close() } catch (e) {}
-  }
-
+  window.closeRemote = function () { try { window.DshRemoteBridge.close() } catch (e) {} }
   window.DshRemoteEvents = function (json) { callHost('onEvent', [json]) }
-
-  document.addEventListener('DOMContentLoaded', function () {
-    callHost('onReady', [])
-  })
+  document.addEventListener('DOMContentLoaded', function () { callHost('onReady', []) })
 </script>
 </body>
 </html>
