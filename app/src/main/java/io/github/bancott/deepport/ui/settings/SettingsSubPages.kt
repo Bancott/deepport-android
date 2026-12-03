@@ -466,6 +466,33 @@ fun HelpScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(12.dp))
         }
 
+        SectionLabel("远程连接 DSH")
+        Card {
+            HelpParagraph(
+                "DSH 远程可以让你在手机上继续电脑上的 DSH 会话。需要电脑端和手机端登录同一个 DSH 远程账号。",
+                top = 16.dp,
+            )
+            HelpParagraph("一、电脑端准备", top = 14.dp)
+            HelpParagraph("1. 在电脑上安装并打开 DSH（DeepSeek Harness）桌面端。", top = 6.dp)
+            HelpParagraph(
+                "2. 安装 DS Harness Remote 插件：在 DSH 的插件/扩展入口搜索「DS Harness Remote」并安装，或从项目主页 github.com/liguobao/ds-harness-remote 安装。安装后启用插件。",
+                top = 2.dp,
+            )
+            HelpParagraph("3. 在插件里登录 DSH 远程账号（支持 QQ / 知乎 / GitHub），登录后保持 DSH 运行、插件在线。", top = 2.dp)
+            HelpParagraph("二、手机端登录", top = 14.dp)
+            HelpParagraph("1. 打开本应用：设置 → 远程连接 DSH。", top = 6.dp)
+            HelpParagraph("2. 在打开的登录页里用同一个账号登录；登录成功后会自动注册本机设备并连接你的电脑。", top = 2.dp)
+            HelpParagraph("3. 回到聊天页，点顶栏的远程连接按钮进入 DSH 模式（按钮变蓝），侧栏会列出电脑上的工作区和会话。", top = 2.dp)
+            HelpParagraph("三、使用与设置", top = 14.dp)
+            HelpParagraph("点开会话即可继续对话；输入栏上方可选择工作区和模式，输入栏内可切换模型、推理强度和权限。新对话会创建在你选中的工作区里。", top = 6.dp)
+            HelpParagraph("当权限为「工作区内修改」时，需要授权的操作会在手机弹出审批；DSH 向你提问时也会弹出需求选择器。", top = 2.dp)
+            HelpParagraph("四、常见问题", top = 14.dp)
+            HelpParagraph("· 看不到电脑：确认电脑 DSH 正在运行、插件已启用并登录同一账号。", top = 6.dp)
+            HelpParagraph("· 提示重新登录：登录状态过期，重新走一次「远程连接 DSH」。", top = 2.dp)
+            HelpParagraph("· 会话不在列表：重新打开侧栏刷新；电脑端显示为「未分组」的会话，通常是创建时没有选中工作区。", top = 2.dp)
+            Spacer(Modifier.height(12.dp))
+        }
+
         SectionLabel("安全提醒")
         Caption(
             "请认准官网 deepseek.com，不要在其他网站输入密钥或付款。" +
