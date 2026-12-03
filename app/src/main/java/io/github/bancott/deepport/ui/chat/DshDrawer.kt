@@ -54,7 +54,7 @@ fun DshDrawer(
     var workspaces by remember { mutableStateOf<List<DshRepository.Workspace>>(emptyList()) }
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.refreshTick.value) {
         DshRepository.invalidate()
         DshRepository.load(context)
             .onSuccess { list ->

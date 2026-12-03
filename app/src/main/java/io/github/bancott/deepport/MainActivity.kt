@@ -247,6 +247,26 @@ private fun App(isDark: Boolean) {
     var dshMode by remember { mutableStateOf(false) }
     var dshSession by remember { mutableStateOf<io.github.bancott.deepport.data.dsh.remote.DshRepository.Session?>(null) }
     var dshNewChatTick by remember { mutableIntStateOf(0) }
+    val dshQuestions = io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.questions.value
+    if (dshQuestions.isNotEmpty()) {
+        val question = dshQuestions.first()
+        val questionScope = androidx.compose.runtime.rememberCoroutineScope()
+        io.github.bancott.deepport.ui.chat.DshQuestionDialog(
+            question = question,
+            onAnswer = { json ->
+                questionScope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        io.github.bancott.deepport.data.dsh.remote.DshRepository.respondQuestion(context, question.rpcId, question.sessionId, json)
+                    }
+                }
+                io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.removeQuestion(question.rpcId)
+            },
+            onDismiss = {
+                io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.removeQuestion(question.rpcId)
+            },
+        )
+    }
+
     val dshApprovals = io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.approvals.value
     if (dshApprovals.isNotEmpty()) {
         val approval = dshApprovals.first()

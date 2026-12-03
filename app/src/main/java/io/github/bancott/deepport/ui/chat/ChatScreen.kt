@@ -417,6 +417,7 @@ fun ChatScreen(
                 )
                 dshCurrent = session
                 dshRepoLocal.invalidate()
+                io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.bumpRefresh()
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching { dshConfig.applyAll(context, session.id) }
                     dshRepoLocal.follow(context, session.id).onSuccess { history ->

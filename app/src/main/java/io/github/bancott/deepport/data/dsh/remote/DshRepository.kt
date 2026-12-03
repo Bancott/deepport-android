@@ -300,4 +300,12 @@ object DshRepository {
             bridgeCall(context, "modelProviders").getOrThrow()
         }
     }
+
+    suspend fun respondQuestion(context: Context, rpcId: String, sessionId: String, answerJson: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            bridgeCall(context, "respondQuestion", JSONArray().put(rpcId).put(sessionId).put(answerJson)).getOrThrow()
+            Unit
+        }
+    }
 }

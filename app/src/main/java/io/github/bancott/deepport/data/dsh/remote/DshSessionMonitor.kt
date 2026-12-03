@@ -25,6 +25,9 @@ object DshSessionMonitor {
 
     val statuses = mutableStateOf<Map<String, Status>>(emptyMap())
     val approvals = mutableStateOf<List<Approval>>(emptyList())
+    val refreshTick = mutableStateOf(0)
+    data class Question(val rpcId: String, val sessionId: String, val raw: JSONArray)
+    val questions = mutableStateOf<List<Question>>(emptyList())
 
     private var started = false
 
@@ -80,6 +83,15 @@ object DshSessionMonitor {
                         statuses.value = map
                     }
                 }
+                "question/requested" -> {
+                    val raw = payload.optJSONArray("questions") ?: JSONArray()
+                    val q = Question(payload.optString("rpcId").ifBlank { payload.optString("questionRpcId") }, sessionId, raw)
+                    questions.value = questions.value.filterNot { it.rpcId == q.rpcId } + q
+                }
+                "question/resolved" -> {
+                    val id = payload.optString("questionRpcId").ifBlank { payload.optString("rpcId") }
+                    questions.value = questions.value.filterNot { it.rpcId == id }
+                }
                 "approval/resolved" -> {
                     val approvalId = payload.optString("approvalId")
                     approvals.value = approvals.value.filterNot { it.approvalId == approvalId }
@@ -91,6 +103,12 @@ object DshSessionMonitor {
                 }
             }
         }
+    }
+
+    fun bumpRefresh() { refreshTick.value = refreshTick.value + 1 }
+
+    fun removeQuestion(rpcId: String) {
+        questions.value = questions.value.filterNot { it.rpcId == rpcId }
     }
 
     suspend fun respond(context: Context, approval: Approval, allow: Boolean) {
