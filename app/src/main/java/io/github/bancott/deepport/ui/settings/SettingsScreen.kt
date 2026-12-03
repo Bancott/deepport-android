@@ -160,6 +160,7 @@ fun SettingsScreen(
                     "远程连接 DSH",
                     value = "登录",
                     onClick = onDshConnect,
+                    iconSize = 20.dp,
                 )
                 SettingsRow(R.drawable.ic_data_regular, "数据管理", onClick = onData)
                 // 这两项是复刻版新增：官方壳不接官方账号体系，但模型 Key 必须有地方配。
@@ -287,12 +288,13 @@ internal fun SettingsRow(
     title: String,
     value: String? = null,
     onClick: () -> Unit,
+    iconSize: androidx.compose.ui.unit.Dp = 22.dp,
 ) = SettingsRowShell(
     title = title,
     value = value,
     onClick = onClick,
     icon = {
-        SvgIcon(iconRes, tint = DsTheme.colors.textPrimary, size = 22.dp)
+        SvgIcon(iconRes, tint = DsTheme.colors.textPrimary, size = iconSize)
     },
 )
 

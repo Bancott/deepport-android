@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 
 /** 临时调试入口：填账号 token，跑一次注册/拉 Host/WS hello。 */
 @Composable
-fun DshRemoteTestDialog(onDismiss: () -> Unit) {
+fun DshRemoteTestDialog(onDismiss: () -> Unit, autoStart: Boolean = false) {
     val colors = DsTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -38,6 +38,23 @@ fun DshRemoteTestDialog(onDismiss: () -> Unit) {
     var token by remember { mutableStateOf(auth.accountToken) }
     var result by remember { mutableStateOf<String?>(null) }
     var running by remember { mutableStateOf(false) }
+
+    fun start() {
+        if (token.isBlank() || running) return
+        running = true
+        result = null
+        scope.launch {
+            val text = DshRemoteProbe.run(context, token)
+            withContext(Dispatchers.Main) {
+                result = text
+                running = false
+            }
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(autoStart) {
+        if (autoStart && token.isNotBlank()) start()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -65,17 +82,7 @@ fun DshRemoteTestDialog(onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(
                 enabled = token.isNotBlank() && !running,
-                onClick = {
-                    running = true
-                    result = null
-                    scope.launch {
-                        val text = DshRemoteProbe.run(context, token)
-                        withContext(Dispatchers.Main) {
-                            result = text
-                            running = false
-                        }
-                    }
-                },
+                onClick = { start() },
             ) { Text("登录并连接") }
         },
         dismissButton = {

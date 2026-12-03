@@ -244,6 +244,9 @@ private fun App(isDark: Boolean) {
     var showAppearance by remember { mutableStateOf(false) }
     var showLanguage by remember { mutableStateOf(false) }
     var showDshTest by remember { mutableStateOf(false) }
+    var showDshLogin by remember { mutableStateOf(false) }
+    var dshAutoStart by remember { mutableStateOf(false) }
+    var dshLoginTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var dshMode by remember { mutableStateOf(false) }
     var dshSession by remember { mutableStateOf<io.github.bancott.deepport.data.dsh.remote.DshRepository.Session?>(null) }
     var dshNewChatTick by remember { mutableIntStateOf(0) }
@@ -283,7 +286,26 @@ private fun App(isDark: Boolean) {
     }
 
     if (showDshTest) {
-        io.github.bancott.deepport.ui.settings.DshRemoteTestDialog(onDismiss = { showDshTest = false })
+        io.github.bancott.deepport.ui.settings.DshRemoteTestDialog(
+            onDismiss = { showDshTest = false; dshAutoStart = false },
+            autoStart = dshAutoStart,
+        )
+    }
+    if (showDshLogin) {
+        io.github.bancott.deepport.ui.settings.DshLoginDialog(
+            onDismiss = { showDshLogin = false },
+            onToken = { token ->
+                io.github.bancott.deepport.data.dsh.remote.RemoteAuth(context).accountToken = token
+                showDshLogin = false
+                dshAutoStart = true
+                showDshTest = true
+            },
+            onManualInput = {
+                showDshLogin = false
+                dshAutoStart = false
+                showDshTest = true
+            },
+        )
     }
     var webTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showCamera by remember { mutableStateOf(false) }
@@ -652,7 +674,7 @@ private fun App(isDark: Boolean) {
             onLanguage = { showLanguage = true },
             onVoiceTone = { showVoiceTone = true },
             onAbout = { navPush(Screen.About) },
-            onDshConnect = { showDshTest = true },
+            onDshConnect = { showDshLogin = true },
             // 充值要走「真浏览器」：支付 scheme 唤起、return_url 回跳、浏览器 Cookie 仓都只有
             // Custom Tabs / 系统浏览器具备，内置 WebView 里付不出去（详见 WebScreen 顶部说明）。
             onRecharge = {
