@@ -52,11 +52,29 @@ object DshRepository {
         }
     }
 
+
+    /** bridge 调用包装：遇到「连接已关闭」时重建连接并重试一次。 */
+    private suspend fun bridgeCall(
+        context: Context,
+        name: String,
+        args: JSONArray = JSONArray(),
+    ): Result<String> {
+        ensureConnected(context)
+        val first = DshBridgeHost.call(name, args)
+        val message = first.exceptionOrNull()?.message.orEmpty()
+        if (first.isFailure && (message.contains("closed") || message.contains("not connected"))) {
+            connected = false
+            ensureConnected(context)
+            return DshBridgeHost.call(name, args)
+        }
+        return first
+    }
+
     suspend fun load(context: Context): Result<List<Workspace>> = withContext(Dispatchers.IO) {
         runCatching {
             cache?.let { if (System.currentTimeMillis() - cacheAt < 60_000) return@runCatching it }
             ensureConnected(context)
-            val listJson = DshBridgeHost.call("sessionList").getOrThrow()
+            val listJson = bridgeCall(context, "sessionList").getOrThrow()
             val items = runCatching { JSONArray(listJson) }.getOrNull() ?: return@runCatching emptyList()
             val sessions = ArrayList<Session>()
             for (i in 0 until items.length()) {
@@ -95,7 +113,7 @@ object DshRepository {
         runCatching {
             ensureConnected(context)
             val args = JSONArray().put(sessionId).put(80)
-            val json = DshBridgeHost.call("sessionMessages", args).getOrThrow()
+            val json = bridgeCall(context, "sessionMessages", args).getOrThrow()
             val arr = JSONArray(json)
             val out = ArrayList<Message>()
             for (i in 0 until arr.length()) {
@@ -114,7 +132,7 @@ object DshRepository {
         runCatching {
             ensureConnected(context)
             val args = JSONArray().put(sessionId).put(text)
-            DshBridgeHost.call("sessionPromptText", args).getOrThrow()
+            bridgeCall(context, "sessionPromptText", args).getOrThrow()
             Unit
         }
     }
@@ -122,7 +140,7 @@ object DshRepository {
     suspend fun createSession(context: Context, cwd: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             ensureConnected(context)
-            val json = DshBridgeHost.call("sessionCreate", JSONArray().put(cwd)).getOrThrow()
+            val json = bridgeCall(context, "sessionCreate", JSONArray().put(cwd)).getOrThrow()
             JSONObject(json).optString("sessionId")
         }
     }
@@ -130,7 +148,7 @@ object DshRepository {
     suspend fun selectPermission(context: Context, sessionId: String, preset: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             ensureConnected(context)
-            DshBridgeHost.call("selectPermission", JSONArray().put(sessionId).put(preset)).getOrThrow()
+            bridgeCall(context, "selectPermission", JSONArray().put(sessionId).put(preset)).getOrThrow()
             Unit
         }
     }
@@ -138,7 +156,7 @@ object DshRepository {
     suspend fun models(context: Context, sessionId: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             ensureConnected(context)
-            DshBridgeHost.call("sessionModels", JSONArray().put(sessionId)).getOrThrow()
+            bridgeCall(context, "sessionModels", JSONArray().put(sessionId)).getOrThrow()
         }
     }
 
@@ -147,7 +165,7 @@ object DshRepository {
             ensureConnected(context)
             val args = JSONArray().put(sessionId).put(provider).put(model)
             if (effort != null) args.put(effort)
-            DshBridgeHost.call("selectModel", args).getOrThrow()
+            bridgeCall(context, "selectModel", args).getOrThrow()
             Unit
         }
     }
@@ -155,14 +173,14 @@ object DshRepository {
     suspend fun presets(context: Context): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             ensureConnected(context)
-            DshBridgeHost.call("agentPresets").getOrThrow()
+            bridgeCall(context, "agentPresets").getOrThrow()
         }
     }
 
     suspend fun selectPreset(context: Context, sessionId: String, preset: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             ensureConnected(context)
-            DshBridgeHost.call("selectPreset", JSONArray().put(sessionId).put(preset)).getOrThrow()
+            bridgeCall(context, "selectPreset", JSONArray().put(sessionId).put(preset)).getOrThrow()
             Unit
         }
     }
@@ -170,7 +188,7 @@ object DshRepository {
     suspend fun follow(context: Context, sessionId: String): Result<List<Message>> = withContext(Dispatchers.IO) {
         runCatching {
             ensureConnected(context)
-            val json = DshBridgeHost.call("sessionFollow", JSONArray().put(sessionId).put(80)).getOrThrow()
+            val json = bridgeCall(context, "sessionFollow", JSONArray().put(sessionId).put(80)).getOrThrow()
             val arr = JSONArray(json)
             val out = ArrayList<Message>()
             for (i in 0 until arr.length()) {
@@ -188,7 +206,7 @@ object DshRepository {
     suspend fun cancel(context: Context, sessionId: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             ensureConnected(context)
-            DshBridgeHost.call("cancel", JSONArray().put(sessionId)).getOrThrow()
+            bridgeCall(context, "cancel", JSONArray().put(sessionId)).getOrThrow()
             Unit
         }
     }
