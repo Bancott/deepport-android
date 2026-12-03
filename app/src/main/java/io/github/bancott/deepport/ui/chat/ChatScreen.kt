@@ -474,7 +474,7 @@ fun ChatScreen(
                 CircleIconButton(
                     contentDescription = "新建对话",
                     onClick = {
-                        if (state.isEmpty) toastText = "已经在新对话中" else onNewChatClick()
+                        if (!dshMode && state.isEmpty) toastText = "已经在新对话中" else onNewChatClick()
                     },
                 ) {
                     NewChatGlyph(colors.textPrimary, iconSize = 24.dp)
