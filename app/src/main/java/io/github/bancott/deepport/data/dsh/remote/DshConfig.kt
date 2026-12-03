@@ -54,6 +54,12 @@ class DshConversationConfig {
             DshMenuOption("workspace-write", "工作区内修改"),
             DshMenuOption("danger-full-access", "完全权限"),
         )
+        val PRESET_LABELS = mapOf(
+            "standard" to "标准模式",
+            "plan" to "计划模式",
+            "ask" to "问答模式",
+            "debug" to "调试模式",
+        )
         val EFFORTS = listOf(
             DshMenuOption("low", "低"),
             DshMenuOption("medium", "中"),

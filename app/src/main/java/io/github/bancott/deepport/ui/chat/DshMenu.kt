@@ -1,13 +1,14 @@
 package io.github.bancott.deepport.ui.chat
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -28,10 +29,7 @@ import io.github.bancott.deepport.ui.theme.DsTheme
 /** 一处可选项：权限/模式/模型/工作区/推理等级共用。 */
 data class DshMenuOption(val id: String, val label: String)
 
-/**
- * DSH 通用选择菜单：与权限菜单同一套视觉，底边贴锚点顶线，二级列表切换不跳动。
- * anchor 是触发按钮在窗口中的位置（可为空，退化为固定位置）。
- */
+/** DSH 通用选择菜单：底边贴锚点顶线，列表超過高度可滚动。 */
 @Composable
 fun DshPickerPopup(
     expanded: Boolean,
@@ -39,7 +37,7 @@ fun DshPickerPopup(
     anchor: Rect?,
     options: List<DshMenuOption>,
     selectedId: String? = null,
-    width: Dp = 200.dp,
+    width: Dp = 220.dp,
     gap: Dp = 8.dp,
     onSelect: (DshMenuOption) -> Unit,
 ) {
@@ -57,8 +55,8 @@ fun DshPickerPopup(
             color = colors.surface3,
             shadowElevation = 8.dp,
         ) {
-            Column {
-                options.forEachIndexed { index, option ->
+            LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                itemsIndexed(options) { index, option ->
                     if (index > 0) SessionMenuDivider()
                     Row(
                         Modifier

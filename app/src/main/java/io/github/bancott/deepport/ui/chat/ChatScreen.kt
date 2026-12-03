@@ -199,6 +199,7 @@ fun ChatScreen(
     var modelMenuPage by remember { mutableIntStateOf(0) }
     var modelBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var dshAgentTeam by remember { mutableStateOf(false) }
+    var dshPermissionLabel by remember { mutableStateOf(DshConversationConfig.PERMISSIONS[1].label) }
     val dshConfig = remember { io.github.bancott.deepport.data.dsh.remote.DshConversationConfig() }
     var dshWorkspaceOptions by remember { mutableStateOf<List<io.github.bancott.deepport.ui.chat.DshMenuOption>>(emptyList()) }
     var dshPresetOptions by remember { mutableStateOf<List<io.github.bancott.deepport.ui.chat.DshMenuOption>>(emptyList()) }
@@ -246,16 +247,29 @@ fun ChatScreen(
         if (dshMode && session != null) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 dshRepoLocal.follow(context, session.id).onSuccess { dshMessages = it }
+                dshRepoLocal.detail(context, session.id).onSuccess { raw ->
+                    runCatching {
+                        Regex("\"permission(?:Preset)?\"\\s*:\\s*\"([a-z0-9-]+)\"").find(raw)?.groupValues?.getOrNull(1)?.let { id ->
+                            DshConversationConfig.PERMISSIONS.firstOrNull { it.id == id }?.let { option ->
+                                dshConfig.permission = option
+                                dshPermissionLabel = option.label
+                            }
+                        }
+                        Regex("\"agentPreset\"\\s*:\\s*\"([a-z0-9-]+)\"").find(raw)?.groupValues?.getOrNull(1)?.let { id ->
+                            DshConversationConfig.PRESET_LABELS[id]?.let { dshPreset = it }
+                        }
+                    }
+                }
                 dshRepoLocal.models(context, session.id).onSuccess { json ->
                     runCatching {
                         val root = org.json.JSONObject(json)
-                        val providers = root.optJSONArray("providers") ?: root.optJSONArray("items")
+                        val groups = root.optJSONArray("groups") ?: root.optJSONArray("providers") ?: root.optJSONArray("items")
                         val list = ArrayList<Triple<String, String, String>>()
-                        if (providers != null) {
-                            for (i in 0 until providers.length()) {
-                                val provider = providers.optJSONObject(i) ?: continue
-                                val pid = provider.optString("id").ifBlank { provider.optString("provider") }
-                                val models = provider.optJSONArray("models") ?: continue
+                        if (groups != null) {
+                            for (i in 0 until groups.length()) {
+                                val group = groups.optJSONObject(i) ?: continue
+                                val pid = group.optString("id").ifBlank { group.optString("provider") }
+                                val models = group.optJSONArray("models") ?: continue
                                 for (j in 0 until models.length()) {
                                     val m = models.optJSONObject(j) ?: continue
                                     val mid = m.optString("id").ifBlank { m.optString("model") }
@@ -265,6 +279,20 @@ fun ChatScreen(
                             }
                         }
                         modelMenuItems = list
+                        val current = root.optJSONObject("current")
+                        if (current != null) {
+                            val pid = current.optString("provider")
+                            val mid = current.optString("model")
+                            val effort = current.optString("reasoningEffort")
+                            dshModelProvider = pid.ifBlank { null }
+                            dshModelId = mid.ifBlank { null }
+                            val name = list.firstOrNull { it.second == mid }?.third ?: mid
+                            val effortLabel = DshConversationConfig.EFFORTS.firstOrNull { it.id == effort }?.label
+                            if (name.isNotBlank()) {
+                                dshModelLabel = if (effortLabel != null) "$name · $effortLabel" else name
+                            }
+                            effortLabel?.let { dshEffortLabel = it }
+                        }
                     }
                 }
             }
@@ -351,15 +379,25 @@ fun ChatScreen(
                 dshRepo.presets(context).onSuccess { json ->
                     runCatching {
                         val root = org.json.JSONObject(json)
-                        val arr = root.optJSONArray("items") ?: root.optJSONArray("presets") ?: org.json.JSONArray(json)
-                        val names = ArrayList<String>()
+                        val arr = root.optJSONArray("presets") ?: root.optJSONArray("items") ?: org.json.JSONArray()
+                        val opts = ArrayList<DshMenuOption>()
+                        var defaultLabel: String? = null
                         for (i in 0 until arr.length()) {
                             val o = arr.optJSONObject(i) ?: continue
-                            names += o.optString("name").ifBlank { o.optString("id") }
+                            val id = o.optString("id")
+                            if (id.isBlank()) continue
+                            val name = o.optString("name").ifBlank { DSH_PRESET_LABELS[id] ?: id }
+                            opts += DshMenuOption(id, name)
+                            if (o.optBoolean("isDefault")) defaultLabel = name
                         }
-                        val label = names.firstOrNull { it.contains("标准") } ?: names.firstOrNull()?.let { raw -> when (raw) { "standard" -> "标准模式"; "plan" -> "计划模式"; "ask" -> "问答模式"; else -> raw } }
-                        label?.let { dshPreset = it }
-                            ?: names.firstOrNull()?.let { dshPreset = it }
+                        dshPresetOptions = opts
+                        if (opts.isNotEmpty()) {
+                            val picked = defaultLabel ?: opts.first().label
+                            dshPreset = picked
+                            if (dshConfig.preset == null) {
+                                dshConfig.preset = opts.firstOrNull { it.label == picked }
+                            }
+                        }
                     }
                 }
             }
@@ -426,7 +464,7 @@ fun ChatScreen(
                     },
                     onStop = onStop,
                     dshMode = dshMode,
-                    permissionLabel = DSH_PERMISSIONS[dshPermission],
+                    permissionLabel = dshPermissionLabel,
                     onPermissionClick = { showPermissionMenu = true },
                     onPermissionBounds = { permissionBounds = it },
                     modelLabel = dshModelLabel,
@@ -677,54 +715,26 @@ fun ChatScreen(
                         .padding(bottom = inputBottomPadding)
                         .alpha(if (voiceRecording) 0f else 1f),
                 )
-                if (showPermissionMenu) {
-                    val bounds = permissionBounds
-                    val box = inputBarBoxBounds
-                    val menuWidthPx = with(density) { 180.dp.toPx() }
-                    val menuHeightPx = with(density) { (48.dp * 3).toPx() }
-                    val gapPx = with(density) { 8.dp.toPx() }
-                    Popup(
-                        alignment = Alignment.TopStart,
-                        offset = if (bounds != null && box != null) {
-                            androidx.compose.ui.unit.IntOffset(
-                                (bounds.center.x - box.left - menuWidthPx / 2f).toInt(),
-                                (bounds.top - box.top - menuHeightPx - gapPx).toInt(),
-                            )
-                        } else {
-                            androidx.compose.ui.unit.IntOffset(16, -240)
-                        },
-                        onDismissRequest = { showPermissionMenu = false },
-                        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
-                    ) {
-                        Surface(
-                            modifier = Modifier.width(180.dp),
-                            shape = RoundedCornerShape(MenuCorner),
-                            color = colors.surface3,
-                            shadowElevation = 8.dp,
-                        ) {
-                            Column {
-                                DSH_PERMISSION_ACTIONS.forEachIndexed { index, item ->
-                                    if (index > 0) SessionMenuDivider()
-                                    DshMenuOptionConfigSelect(
-                                        option = DshConversationConfig.PERMISSIONS.getOrNull(index),
-                                        onSelected = { option ->
-                                            dshConfig.permission = option
-                                            showPermissionMenu = false
-                                            val session = dshCurrent
-                                            if (session != null) {
-                                                dshScope.launch {
-                                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                        dshConfig.applyPermission(context, session.id)
-                                                    }
-                                                }
-                                            }
-                                        },
-                                    )
+                DshPickerPopup(
+                    expanded = showPermissionMenu,
+                    onDismissRequest = { showPermissionMenu = false },
+                    anchor = permissionBounds,
+                    options = DshConversationConfig.PERMISSIONS,
+                    selectedId = dshConfig.permission.id,
+                    onSelect = { option ->
+                        dshConfig.permission = option
+                        dshPermissionLabel = option.label
+                        showPermissionMenu = false
+                        val session = dshCurrent
+                        if (session != null) {
+                            dshScope.launch {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    dshConfig.applyPermission(context, session.id)
                                 }
                             }
                         }
-                    }
-                }
+                    },
+                )
                 if (showModelMenu) {
                     val mb = modelBounds
                     val boxb = inputBarBoxBounds
@@ -1062,6 +1072,13 @@ private fun DshMenuOptionConfigSelect(
     if (option == null) return
     SessionMenuItem(option.label, R.drawable.ic_edit_outline_20) { onSelected(option) }
 }
+
+private val DSH_PRESET_LABELS = mapOf(
+    "standard" to "标准模式",
+    "plan" to "计划模式",
+    "ask" to "问答模式",
+    "debug" to "调试模式",
+)
 
 private val DSH_PERMISSIONS = listOf("仅可查看", "工作区内修改", "完全权限")
 

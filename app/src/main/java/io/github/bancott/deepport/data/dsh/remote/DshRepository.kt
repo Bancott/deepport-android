@@ -218,4 +218,11 @@ object DshRepository {
             Unit
         }
     }
+
+    suspend fun detail(context: Context, sessionId: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            DshBridgeHost.call("sessionDetail", JSONArray().put(sessionId)).getOrThrow()
+        }
+    }
 }
