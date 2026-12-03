@@ -670,9 +670,15 @@ fun ChatScreen(
                     animationSpec = androidx.compose.animation.core.tween(200),
                     label = "dshTint",
                 )
+                val dshShift by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = if (dshMode) 48.dp else 0.dp,
+                    animationSpec = androidx.compose.animation.core.tween(240),
+                    label = "dshShift",
+                )
                 CircleIconButton(
                     contentDescription = "切换到 DSH 远程",
                     onClick = onToggleDsh,
+                    modifier = Modifier.offset(x = dshShift),
                 ) {
                     SvgIcon(R.drawable.dsh_remote_connect, tint = dshTint, size = 22.dp)
                 }
@@ -681,14 +687,9 @@ fun ChatScreen(
                     animationSpec = androidx.compose.animation.core.tween(180),
                     label = "speakerAlpha",
                 )
-                val speakerSlot by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = if (dshMode) 0.dp else 48.dp,
-                    animationSpec = androidx.compose.animation.core.tween(240),
-                    label = "speakerSlot",
-                )
                 Box(
                     Modifier
-                        .width(speakerSlot)
+                        .width(48.dp)
                         .alpha(speakerAlpha),
                 ) {
                 CircleIconButton(
