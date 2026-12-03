@@ -672,7 +672,7 @@ fun ChatScreen(
                     label = "dshTint",
                 )
                 val dshShift by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = if (dshMode) 56.dp else 0.dp,
+                    targetValue = if (dshMode) 48.dp else 0.dp,
                     animationSpec = androidx.compose.animation.core.tween(240),
                     label = "dshShift",
                 )
@@ -681,7 +681,9 @@ fun ChatScreen(
                     onClick = onToggleDsh,
                     modifier = Modifier
                         .offset(x = dshShift)
-                        .zIndex(if (dshMode) 2f else 0f),
+                        .zIndex(if (dshMode) 2f else 0f)
+                        .onGloballyPositioned {
+                        },
                 ) {
                     SvgIcon(R.drawable.dsh_remote_connect, tint = dshTint, size = 22.dp)
                 }
@@ -700,6 +702,8 @@ fun ChatScreen(
                     contentDescription = if (speechOn) "关闭自动朗读" else "开启自动朗读",
                     ripple = false,
                     enabled = !dshMode,
+                    modifier = Modifier.onGloballyPositioned {
+                    },
                     onClick = {
                         if (reading) {
                             // 朗读中：一次点击就停，而不是先切开关
