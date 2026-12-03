@@ -67,6 +67,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import io.github.bancott.deepport.R
 import io.github.bancott.deepport.ui.chat.web.WebChatList
@@ -678,7 +679,9 @@ fun ChatScreen(
                 CircleIconButton(
                     contentDescription = "切换到 DSH 远程",
                     onClick = onToggleDsh,
-                    modifier = Modifier.offset(x = dshShift),
+                    modifier = Modifier
+                        .offset(x = dshShift)
+                        .zIndex(if (dshMode) 2f else 0f),
                 ) {
                     SvgIcon(R.drawable.dsh_remote_connect, tint = dshTint, size = 22.dp)
                 }
@@ -696,6 +699,7 @@ fun ChatScreen(
                 CircleIconButton(
                     contentDescription = if (speechOn) "关闭自动朗读" else "开启自动朗读",
                     ripple = false,
+                    enabled = !dshMode,
                     onClick = {
                         if (reading) {
                             // 朗读中：一次点击就停，而不是先切开关
