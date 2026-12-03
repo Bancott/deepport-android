@@ -244,6 +244,7 @@ private fun App(isDark: Boolean) {
     var showLanguage by remember { mutableStateOf(false) }
     var showDshTest by remember { mutableStateOf(false) }
     var dshMode by remember { mutableStateOf(false) }
+    var dshSession by remember { mutableStateOf<io.github.bancott.deepport.data.dsh.remote.DshRepository.Session?>(null) }
     if (showDshTest) {
         io.github.bancott.deepport.ui.settings.DshRemoteTestDialog(onDismiss = { showDshTest = false })
     }
@@ -642,6 +643,10 @@ private fun App(isDark: Boolean) {
                     DshDrawer(
                         modifier = modifier,
                         onClose = { setDrawerOpen(false) },
+                        onSessionClick = { session ->
+                            dshSession = session
+                            setDrawerOpen(false)
+                        },
                         userName = store.userName,
                         avatarUrl = store.userAvatar,
                         onFooterClick = {
@@ -707,6 +712,7 @@ private fun App(isDark: Boolean) {
                 onToggleSpeechOutput = { vm.toggleSpeechOutput() },
                 onToggleDsh = { dshMode = !dshMode },
                 dshMode = dshMode,
+                dshSelected = dshSession,
                 onTextChange = { vm.updateInput(it) },
                 onToggleDeepThinking = { vm.toggleDeepThinking() },
                 onToggleSmartSearch = { vm.toggleSmartSearch() },

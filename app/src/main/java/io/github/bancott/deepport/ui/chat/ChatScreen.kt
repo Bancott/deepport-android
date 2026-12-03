@@ -45,6 +45,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +96,7 @@ fun ChatScreen(
     onToggleSpeechOutput: () -> Unit = {},
     onToggleDsh: () -> Unit = {},
     dshMode: Boolean = false,
+    dshSelected: io.github.bancott.deepport.data.dsh.remote.DshRepository.Session? = null,
     /** 朗读中再点顶栏按钮：立即停止朗读 */
     onStopSpeaking: () -> Unit = {},
     onTextChange: (String) -> Unit = {},
@@ -176,6 +179,15 @@ fun ChatScreen(
     var dshPreset by remember { mutableStateOf("标准模式") }
     var showPermissionMenu by remember { mutableStateOf(false) }
     var dshPlayKey by remember { mutableIntStateOf(0) }
+    var dshCurrent by remember { mutableStateOf(dshSelected) }
+    var dshMessages by remember { mutableStateOf<List<io.github.bancott.deepport.data.dsh.remote.DshRepository.Message>>(emptyList()) }
+    var dshStreaming by remember { mutableStateOf("") }
+    var dshThinking by remember { mutableStateOf("") }
+    var dshSending by remember { mutableStateOf(false) }
+    var dshWorkspacePath by remember { mutableStateOf<String?>(null) }
+    var dshError by remember { mutableStateOf<String?>(null) }
+    val dshScope = rememberCoroutineScope()
+    val dshRepoLocal = io.github.bancott.deepport.data.dsh.remote.DshRepository
     var permissionBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var inputBarBoxBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val dshRepo = io.github.bancott.deepport.data.dsh.remote.DshRepository
@@ -193,10 +205,87 @@ fun ChatScreen(
         }
     }
 
+    LaunchedEffect(dshMode, dshSelected?.id) {
+        dshCurrent = dshSelected
+        dshMessages = emptyList()
+        dshStreaming = ""
+        dshThinking = ""
+        val session = dshSelected
+        if (dshMode && session != null) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                dshRepoLocal.follow(context, session.id).onSuccess { dshMessages = it }
+            }
+        }
+    }
+
+    // 流式增量
+    androidx.compose.runtime.DisposableEffect(dshCurrent?.id, dshMode) {
+        val sessionId = dshCurrent?.id
+        if (dshMode && sessionId != null) {
+            io.github.bancott.deepport.data.dsh.remote.DshBridgeHost.eventListener = { json ->
+                runCatching {
+                    val payload = org.json.JSONObject(json).optJSONObject("data")?.optJSONObject("payload")
+                    if (payload != null && payload.optString("sessionId") == sessionId) {
+                        if (payload.optString("type") == "session/event") {
+                            val event = payload.optJSONObject("event")
+                            val eventType = event?.optString("type").orEmpty()
+                            if (eventType == "assistant/chunk") {
+                                val chunk = event?.optJSONObject("data")?.optJSONObject("chunk")
+                                when (chunk?.optString("type")) {
+                                    "text-delta" -> dshStreaming += chunk.optString("text")
+                                    "reasoning-delta" -> dshThinking += chunk.optString("text")
+                                }
+                            }
+                            if (eventType == "turn/end") {
+                                dshStreaming = ""
+                                dshThinking = ""
+                                dshScope.launch {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        dshRepoLocal.messages(context, sessionId).onSuccess { dshMessages = it }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        onDispose { io.github.bancott.deepport.data.dsh.remote.DshBridgeHost.eventListener = null }
+    }
+
+    fun dshSend() {
+        val text = state.input.text.trim()
+        if (text.isEmpty() || dshSending) return
+        dshSending = true
+        onTextChange("")
+        dshMessages = dshMessages + io.github.bancott.deepport.data.dsh.remote.DshRepository.Message("user", text, "")
+        dshScope.launch {
+            var session = dshCurrent
+            if (session == null) {
+                val cwd = dshWorkspacePath
+                if (cwd == null) { dshError = "未选择工作区"; dshSending = false; return@launch }
+                val created = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    dshRepoLocal.createSession(context, cwd)
+                }
+                created.onFailure { dshError = it.message; dshSending = false; return@launch }
+                session = io.github.bancott.deepport.data.dsh.remote.DshRepository.Session(
+                    id = created.getOrThrow(), title = text.take(20), cwd = cwd,
+                    running = true, updatedAt = System.currentTimeMillis(),
+                )
+                dshCurrent = session
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                dshRepoLocal.send(context, session.id, text).onFailure { dshError = it.message }
+            }
+            dshSending = false
+        }
+    }
+
     LaunchedEffect(dshMode) {
         if (dshMode) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 dshRepo.load(context).onSuccess { list ->
+                    dshWorkspacePath = list.firstOrNull()?.path
                     dshWorkspace = list.firstOrNull()?.path?.substringAfterLast('\\')?.ifBlank { null } ?: "选择工作区"
                 }
                 dshRepo.presets(context).onSuccess { json ->
@@ -348,7 +437,48 @@ fun ChatScreen(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                if (state.isEmpty || dshMode) {
+                if (dshMode && dshCurrent != null) {
+                    val dshUi = buildList {
+                        dshMessages.forEachIndexed { index, m ->
+                            add(
+                                MessageUi(
+                                    id = "dsh-$index",
+                                    role = if (m.role == "user") ChatRole.User else ChatRole.Assistant,
+                                    text = m.text,
+                                    reasoning = m.thinking,
+                                    status = MessageStatus.Completed,
+                                ),
+                            )
+                        }
+                        if (dshStreaming.isNotBlank() || dshThinking.isNotBlank()) {
+                            add(
+                                MessageUi(
+                                    id = "dsh-streaming",
+                                    role = ChatRole.Assistant,
+                                    text = dshStreaming,
+                                    reasoning = dshThinking,
+                                    status = MessageStatus.Streaming,
+                                ),
+                            )
+                        }
+                    }
+                    WebChatList(
+                        messages = dshUi,
+                        sessionTokens = 0,
+                        drawerProgress = drawerProgress,
+                        drawerTravelPx = drawerTravelPx,
+                        drawerOpen = drawerOpen,
+                        onSettle = onDrawerSettle,
+                        onDragStart = onDrawerDragStart,
+                        clearSelectionTick = clearSelectionTick,
+                        readingMessageId = null,
+                        onSpeakSelection = { _, _ -> },
+                        generating = dshSending,
+                        scrollToTopTick = scrollToTopTick,
+                        onMessageAction = { _, _ -> },
+                        onUserMessageMenu = { _, _, _ -> },
+                    )
+                } else if (state.isEmpty || dshMode) {
                     androidx.compose.animation.AnimatedContent(
                         targetState = dshMode,
                         transitionSpec = {
