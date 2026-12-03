@@ -136,13 +136,29 @@ fun DshDrawer(
                                         .clickable { onSessionClick(session) }
                                         .padding(start = 44.dp, end = 28.dp, top = 10.dp, bottom = 10.dp),
                                 ) {
-                                    androidx.compose.material3.Text(
-                                        text = session.title,
-                                        style = DsText.body.copy(fontSize = 15.sp),
-                                        color = colors.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        androidx.compose.foundation.layout.Box(
+                                            Modifier
+                                                .width(7.dp)
+                                                .height(7.dp)
+                                                .background(
+                                                    when {
+                                                        session.running -> androidx.compose.ui.graphics.Color(0xFF3B82F6)
+                                                        session.failed -> androidx.compose.ui.graphics.Color(0xFFFF453A)
+                                                        else -> androidx.compose.ui.graphics.Color(0xFF34C759)
+                                                    },
+                                                    androidx.compose.foundation.shape.CircleShape,
+                                                ),
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        androidx.compose.material3.Text(
+                                            text = session.title,
+                                            style = DsText.body.copy(fontSize = 15.sp),
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                     if (session.running) {
                                         androidx.compose.material3.Text(
                                             text = "运行中",

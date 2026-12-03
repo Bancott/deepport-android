@@ -21,6 +21,7 @@ object DshRepository {
         val tokens: Long = 0L,
         val contextWindow: Long = 0L,
         val model: String = "",
+        val failed: Boolean = false,
     )
     data class Workspace(val path: String, val sessions: List<Session>)
     data class Message(val role: String, val text: String, val thinking: String)
@@ -89,12 +90,16 @@ object DshRepository {
                 val window = timeline?.optLong("contextWindow") ?: 0L
                 val turns = counts?.optInt("turns") ?: 0
                 val model = timeline?.optString("model").orEmpty()
+                val failed = o.optBoolean("failed") ||
+                    o.optString("status").equals("failed", ignoreCase = true) ||
+                    o.optString("lastError").isNotBlank()
                 sessions += Session(
                     id = id,
                     title = o.optString("title").ifBlank { id.take(24) },
                     cwd = o.optString("cwd").ifBlank { "未命名工作区" },
                     running = o.optBoolean("running"),
                     updatedAt = o.optLong("updatedAt"),
+                    failed = failed,
                     turns = turns,
                     tokens = total,
                     contextWindow = window,

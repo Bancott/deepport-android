@@ -190,6 +190,7 @@ fun ChatScreen(
     var dshSending by remember { mutableStateOf(false) }
     var dshWorkspacePath by remember { mutableStateOf<String?>(null) }
     var dshError by remember { mutableStateOf<String?>(null) }
+    var dshLoading by remember { mutableStateOf(false) }
     var dshModelLabel by remember { mutableStateOf("模型与强度") }
     var dshModelProvider by remember { mutableStateOf<String?>(null) }
     var dshModelId by remember { mutableStateOf<String?>(null) }
@@ -237,6 +238,17 @@ fun ChatScreen(
             dshStreaming = ""
             dshThinking = ""
             dshError = null
+            dshPermissionLabel = DshConversationConfig.PERMISSIONS[1].label
+            dshModelLabel = "模型与强度"
+            dshEffort = DshConversationConfig.EFFORTS[1].id
+            dshEffortLabel = DshConversationConfig.EFFORTS[1].label
+            dshConfig.permission = DshConversationConfig.PERMISSIONS[1]
+            dshConfig.preset = null
+            dshConfig.model = null
+            dshConfig.provider = null
+            dshConfig.effort = DshConversationConfig.EFFORTS[1]
+            dshConfig.agentTeam = false
+            dshAgentTeam = false
         }
     }
 
@@ -247,6 +259,7 @@ fun ChatScreen(
         dshThinking = ""
         val session = dshSelected
         if (dshMode && session != null) {
+            dshLoading = true
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 dshRepoLocal.follow(context, session.id).onSuccess { dshMessages = it }
                 dshRepoLocal.detail(context, session.id).onSuccess { raw ->
@@ -264,6 +277,7 @@ fun ChatScreen(
                         dshPermissionLabel = found.label
                     }
                 }
+                dshLoading = false
                 dshRepoLocal.models(context, session.id).onSuccess { json ->
                     runCatching {
                         val root = org.json.JSONObject(json)
@@ -392,8 +406,10 @@ fun ChatScreen(
                 )
                 dshCurrent = session
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    dshConfig.applyAll(context, session.id)
-                    dshRepoLocal.follow(context, session.id).onSuccess { dshMessages = it }
+                    runCatching { dshConfig.applyAll(context, session.id) }
+                    dshRepoLocal.follow(context, session.id).onSuccess { history ->
+                        if (history.isNotEmpty()) dshMessages = history
+                    }
                 }
             }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -516,7 +532,7 @@ fun ChatScreen(
                 .statusBarsPadding(),
         ) {
             DeepSeekTopBar(
-                title = state.title,
+                title = if (dshMode) (dshCurrent?.title ?: "DSH 远程") else state.title,
                 onMenuClick = onMenuClick,
                 menuDescription = menuDescription,
                 onTitleDoubleTap = { scrollToTopTick++ },
@@ -574,6 +590,22 @@ fun ChatScreen(
                     .fillMaxWidth(),
             ) {
                 if (dshMode && dshCurrent != null) {
+                    if (dshLoading) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) { androidx.compose.material3.CircularProgressIndicator(color = colors.primary) }
+                        return@Box
+                    }
+                    if (dshError != null) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                            Text(
+                                text = dshError.orEmpty(),
+                                style = DsText.caption.copy(fontSize = 13.sp),
+                                color = colors.textSecondary,
+                            )
+                        }
+                    }
                     val dshUi = buildList {
                         dshMessages.forEachIndexed { index, m ->
                             add(
