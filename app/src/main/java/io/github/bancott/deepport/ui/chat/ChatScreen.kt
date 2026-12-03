@@ -509,35 +509,6 @@ fun ChatScreen(
                         }
                     }
                 }
-                dshRepo.modelProviders(context).onSuccess { json ->
-                    runCatching {
-                        if (modelMenuItems.isEmpty()) {
-                            val root = org.json.JSONObject(json)
-                            val inner = root.optJSONObject("value") ?: root
-                            val groups = inner.optJSONArray("groups") ?: inner.optJSONArray("providers") ?: inner.optJSONArray("items")
-                            val list = ArrayList<Triple<String, String, String>>()
-                            val names = HashMap<String, String>()
-                            if (groups != null) {
-                                for (i in 0 until groups.length()) {
-                                    val g = groups.optJSONObject(i) ?: continue
-                                    val pid = g.optString("id").ifBlank { g.optString("provider") }
-                                    names[pid] = g.optString("name").ifBlank { pid }
-                                    val ms = g.optJSONArray("models") ?: continue
-                                    for (j in 0 until ms.length()) {
-                                        val m = ms.optJSONObject(j) ?: continue
-                                        val mid = m.optString("id").ifBlank { m.optString("model") }
-                                        val name = m.optString("name").ifBlank { mid }
-                                        if (mid.isNotBlank()) list += Triple(pid, mid, name)
-                                    }
-                                }
-                            }
-                            if (list.isNotEmpty()) {
-                                modelMenuItems = list
-                                modelGroupNames = names
-                            }
-                        }
-                    }
-                }
                 dshRepo.presets(context).onSuccess { json ->
                     runCatching {
                         val root = org.json.JSONObject(json)
