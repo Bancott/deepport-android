@@ -402,7 +402,11 @@ fun ChatScreen(
                     return@launch
                 }
                 val created = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    val ws = dshWorkspaceId
+                    var ws = dshWorkspaceId
+                    if (ws.isNullOrBlank() && cwd.isNotBlank()) {
+                        ws = dshRepoLocal.ensureWorkspace(context, cwd).getOrNull()
+                        if (!ws.isNullOrBlank()) dshWorkspaceId = ws
+                    }
                     if (!ws.isNullOrBlank()) dshRepoLocal.createSessionIn(context, ws)
                     else dshRepoLocal.createSession(context, cwd)
                 }

@@ -282,4 +282,15 @@ object DshRepository {
             bridgeCall(context, "workspaceRaw").getOrThrow()
         }
     }
+
+    suspend fun ensureWorkspace(context: Context, path: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            val json = bridgeCall(context, "workspaceEnsure", JSONArray().put(path)).getOrThrow()
+            val root = JSONObject(json)
+            val value = root.optJSONObject("value") ?: root
+            val workspace = value.optJSONObject("workspace") ?: value
+            workspace.optString("workspaceId").ifBlank { workspace.optString("id") }
+        }
+    }
 }
