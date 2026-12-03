@@ -239,16 +239,7 @@ fun ChatScreen(
             dshThinking = ""
             dshError = null
             dshPermissionLabel = DshConversationConfig.PERMISSIONS[1].label
-            dshModelLabel = "模型与强度"
-            dshEffort = DshConversationConfig.EFFORTS[1].id
-            dshEffortLabel = DshConversationConfig.EFFORTS[1].label
             dshConfig.permission = DshConversationConfig.PERMISSIONS[1]
-            dshConfig.preset = null
-            dshConfig.model = null
-            dshConfig.provider = null
-            dshConfig.effort = DshConversationConfig.EFFORTS[1]
-            dshConfig.agentTeam = false
-            dshAgentTeam = false
         }
     }
 
@@ -394,8 +385,7 @@ fun ChatScreen(
         dshScope.launch {
             var session = dshCurrent
             if (session == null) {
-                val cwd = dshWorkspacePath
-                if (cwd == null) { dshError = "未选择工作区"; dshSending = false; return@launch }
+                val cwd = dshWorkspacePath ?: ""
                 val created = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     dshRepoLocal.createSession(context, cwd)
                 }
@@ -533,6 +523,7 @@ fun ChatScreen(
         ) {
             DeepSeekTopBar(
                 title = if (dshMode) (dshCurrent?.title ?: "DSH 远程") else state.title,
+                titleMarquee = dshMode,
                 onMenuClick = onMenuClick,
                 menuDescription = menuDescription,
                 onTitleDoubleTap = { scrollToTopTick++ },

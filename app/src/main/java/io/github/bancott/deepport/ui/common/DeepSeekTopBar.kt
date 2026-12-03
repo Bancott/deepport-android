@@ -35,6 +35,7 @@ fun DeepSeekTopBar(
     },
     /** 双击标题：会话页用来回到对话最初位置 */
     onTitleDoubleTap: (() -> Unit)? = null,
+    titleMarquee: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = DsTheme.colors
