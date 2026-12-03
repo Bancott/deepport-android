@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
@@ -664,12 +665,28 @@ fun ChatScreen(
                 // 空闲时仍是官方三态喇叭图标。
                 val reading = state.readingState != ReadAloudState.Idle
                 val speechOn = state.isSpeechOutputOn
+                val dshShift by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (dshMode) 34f else 0f,
+                    animationSpec = androidx.compose.animation.core.tween(240),
+                    label = "dshShift",
+                )
+                val dshTint by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (dshMode) colors.primary else colors.textPrimary,
+                    animationSpec = androidx.compose.animation.core.tween(200),
+                    label = "dshTint",
+                )
                 CircleIconButton(
                     contentDescription = "切换到 DSH 远程",
                     onClick = onToggleDsh,
+                    modifier = Modifier.offset(x = dshShift.dp),
                 ) {
-                    SvgIcon(R.drawable.ic_redirect_regular, tint = colors.textPrimary, size = 22.dp)
+                    SvgIcon(R.drawable.dsh_remote_connect, tint = dshTint, size = 22.dp)
                 }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !dshMode,
+                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)),
+                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)),
+                ) {
                 Spacer(Modifier.width(8.dp))
                 CircleIconButton(
                     contentDescription = if (speechOn) "关闭自动朗读" else "开启自动朗读",
@@ -696,6 +713,8 @@ fun ChatScreen(
                         )
                     }
                 }
+                }
+
                 Spacer(Modifier.width(8.dp))
                 CircleIconButton(
                     contentDescription = "新建对话",

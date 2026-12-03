@@ -561,8 +561,15 @@ private fun ActionRow(
                     label = permissionLabel,
                     selected = true,
                     onClick = onPermissionClick,
-                    iconRes = R.raw.chip_globe,
-                    fixedWidth = 104.dp,
+                    icon = { color ->
+                        SvgIcon(
+                            permissionIconRes ?: R.drawable.ic_redirect_regular,
+                            tint = color,
+                            size = 16.dp,
+                        )
+                    },
+                    danger = permissionLabel == "完全权限",
+                    fixedWidth = 116.dp,
                     marquee = true,
                 )
             }

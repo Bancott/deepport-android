@@ -44,11 +44,13 @@ fun DsAssistChip(
     icon: @Composable (Color) -> Unit = {},
     fixedWidth: androidx.compose.ui.unit.Dp? = null,
     marquee: Boolean = false,
+    danger: Boolean = false,
 ) {
     val colors = DsTheme.colors
-    val contentColor = if (selected) colors.chipContent else colors.textSecondary
-    val background = if (selected) colors.chipBg else Color.Transparent
-    val borderColor = if (selected) colors.primary.copy(alpha = 0.22f) else colors.outline
+    val dangerColor = androidx.compose.ui.graphics.Color(0xFFFF453A)
+    val contentColor = if (danger) dangerColor else if (selected) colors.chipContent else colors.textSecondary
+    val background = if (danger) dangerColor.copy(alpha = 0.14f) else if (selected) colors.chipBg else Color.Transparent
+    val borderColor = if (danger) dangerColor.copy(alpha = 0.45f) else if (selected) colors.primary.copy(alpha = 0.22f) else colors.outline
     Row(
         modifier = modifier
             .then(if (fixedWidth != null) Modifier.width(fixedWidth) else Modifier)
