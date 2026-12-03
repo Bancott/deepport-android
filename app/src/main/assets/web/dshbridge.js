@@ -30671,15 +30671,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     let thinking = "";
     for (const block of content) {
       if (!block) continue;
-      if (block.type === "text") text += block.text || "";
-      if (block.type === "reasoning") thinking += block.text || "";
+      if (block.type === "text" && block.text) text += block.text;
+      if (block.type === "reasoning" && block.text) thinking += block.text;
     }
-    if (!text && !thinking) return [];
-    return [{ role, text, thinking, seq: ev.seq || 0 }];
+    if (!text.trim()) return [];
+    return [{ role, text: text.trim(), thinking: thinking.trim(), seq: ev.seq || 0 }];
   }
   async function sessionMessages(sessionId, maxMessages) {
     if (!alpha) throw new Error("not connected");
-    const page = await alpha.sessionReadOnlyHistory(sessionId, maxMessages || 80);
+    const page = await alpha.sessionReadOnlyHistory(sessionId, maxMessages || 300);
     const out = [];
     for (const entry of page.events) {
       const ev = entry.event;
@@ -30720,7 +30720,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
   async function sessionFollow(sessionId, maxMessages) {
     if (!alpha) throw new Error("not connected");
-    const page = await alpha.sessionHistory(sessionId, void 0, maxMessages || 80);
+    const page = await alpha.sessionHistory(sessionId, void 0, maxMessages || 300);
     const out = [];
     for (const entry of page.events) {
       const ev = entry.event;

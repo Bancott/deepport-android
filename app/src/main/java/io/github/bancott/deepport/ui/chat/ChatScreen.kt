@@ -273,6 +273,9 @@ fun ChatScreen(
                     running = true, updatedAt = System.currentTimeMillis(),
                 )
                 dshCurrent = session
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    dshRepoLocal.follow(context, session.id).onSuccess { dshMessages = it }
+                }
             }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 dshRepoLocal.send(context, session.id, text).onFailure { dshError = it.message }
