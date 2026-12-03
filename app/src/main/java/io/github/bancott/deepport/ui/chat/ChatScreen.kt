@@ -589,7 +589,7 @@ fun ChatScreen(
                 }
             }
 
-            if (dshMode) {
+            if (dshMode && dshCurrent == null) {
                 Row(
                     Modifier
                         .fillMaxWidth()
