@@ -3,6 +3,8 @@ package io.github.bancott.deepport.data.dsh.remote
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import org.json.JSONArray
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
@@ -92,6 +94,7 @@ object DshSessionMonitor {
     }
 
     suspend fun respond(context: Context, approval: Approval, allow: Boolean) {
+        withContext(Dispatchers.IO) {
         DshBridgeHost.call(
             "respondApproval",
             JSONArray()
@@ -100,6 +103,7 @@ object DshSessionMonitor {
                 .put(approval.approvalId)
                 .put(if (allow) "allowed-once" else "rejected"),
         )
+        }
         approvals.value = approvals.value.filterNot { it.approvalId == approval.approvalId }
         val map = statuses.value.toMutableMap()
         if (approval.sessionId.isNotBlank()) map[approval.sessionId] = Status.Running

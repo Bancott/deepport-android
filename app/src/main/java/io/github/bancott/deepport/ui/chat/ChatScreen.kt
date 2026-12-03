@@ -442,6 +442,33 @@ fun ChatScreen(
                     }
                     dshWorkspacePath = list.firstOrNull()?.path
                     dshWorkspace = list.firstOrNull()?.path?.substringAfterLast('\\')?.ifBlank { null } ?: "选择工作区"
+                    val probe = list.flatMap { it.sessions }.firstOrNull()
+                    if (probe != null && modelMenuItems.isEmpty()) {
+                        dshRepoLocal.models(context, probe.id).onSuccess { mjson ->
+                            runCatching {
+                                val root = org.json.JSONObject(mjson)
+                                val groups = root.optJSONArray("groups") ?: return@runCatching
+                                val list2 = ArrayList<Triple<String, String, String>>()
+                                val names2 = HashMap<String, String>()
+                                for (i in 0 until groups.length()) {
+                                    val g = groups.optJSONObject(i) ?: continue
+                                    val pid = g.optString("id")
+                                    names2[pid] = g.optString("name").ifBlank { pid }
+                                    val ms = g.optJSONArray("models") ?: continue
+                                    for (j in 0 until ms.length()) {
+                                        val m = ms.optJSONObject(j) ?: continue
+                                        val mid = m.optString("id")
+                                        val name = m.optString("name").ifBlank { mid }
+                                        if (mid.isNotBlank()) list2 += Triple(pid, mid, name)
+                                    }
+                                }
+                                if (list2.isNotEmpty()) {
+                                    modelMenuItems = list2
+                                    modelGroupNames = names2
+                                }
+                            }
+                        }
+                    }
                 }
                 dshRepo.modelProviders(context).onSuccess { json ->
                     runCatching {
