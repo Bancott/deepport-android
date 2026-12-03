@@ -503,9 +503,23 @@ fun ChatScreen(
                     onSend = {
                         if (attachOpen) attachOpen = false
                         focusManager.clearFocus()
-                        onSend()
+                        if (dshMode) dshSend() else onSend()
                     },
-                    onStop = onStop,
+                    onStop = {
+                        if (dshMode) {
+                            val session = dshCurrent
+                            if (session != null) {
+                                dshScope.launch {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        dshRepoLocal.cancel(context, session.id)
+                                    }
+                                }
+                            }
+                            dshSending = false
+                        } else {
+                            onStop()
+                        }
+                    },
                     dshMode = dshMode,
                     permissionLabel = dshPermissionLabel,
                     onPermissionClick = { showPermissionMenu = true },
