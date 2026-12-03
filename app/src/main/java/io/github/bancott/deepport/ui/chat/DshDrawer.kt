@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.bancott.deepport.R
 import io.github.bancott.deepport.data.dsh.remote.DshRepository
+import io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor
 import io.github.bancott.deepport.ui.common.SvgIcon
 import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
@@ -58,6 +59,7 @@ fun DshDrawer(
         DshRepository.load(context)
             .onSuccess { list ->
                 workspaces = list
+                DshSessionMonitor.seed(list.flatMap { it.sessions })
                 if (expanded.isEmpty()) list.firstOrNull()?.let { expanded = setOf(it.path) }
                 error = null
             }
@@ -143,10 +145,15 @@ fun DshDrawer(
                                                 .width(7.dp)
                                                 .height(7.dp)
                                                 .background(
-                                                    when {
-                                                        session.running -> androidx.compose.ui.graphics.Color(0xFF3B82F6)
-                                                        session.failed -> androidx.compose.ui.graphics.Color(0xFFFF453A)
-                                                        else -> androidx.compose.ui.graphics.Color(0xFF34C759)
+                                                    when (DshSessionMonitor.statuses.value[session.id] ?: when {
+                                                        session.running -> DshSessionMonitor.Status.Running
+                                                        session.failed -> DshSessionMonitor.Status.Failed
+                                                        else -> DshSessionMonitor.Status.Done
+                                                    }) {
+                                                        DshSessionMonitor.Status.Approval -> androidx.compose.ui.graphics.Color(0xFFFFB020)
+                                                        DshSessionMonitor.Status.Running -> androidx.compose.ui.graphics.Color(0xFF3B82F6)
+                                                        DshSessionMonitor.Status.Failed -> androidx.compose.ui.graphics.Color(0xFFFF453A)
+                                                        DshSessionMonitor.Status.Done -> androidx.compose.ui.graphics.Color(0xFF34C759)
                                                     },
                                                     androidx.compose.foundation.shape.CircleShape,
                                                 ),

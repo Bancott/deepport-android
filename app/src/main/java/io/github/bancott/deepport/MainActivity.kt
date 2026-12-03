@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         io.github.bancott.deepport.data.dsh.remote.DshBridgeHost.init(this)
+        io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.start(this)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // 注意：这里不做 WebView 预热。窗口就绪前创建的 WebView 在之后挂到 AndroidView 上时
@@ -246,6 +247,21 @@ private fun App(isDark: Boolean) {
     var dshMode by remember { mutableStateOf(false) }
     var dshSession by remember { mutableStateOf<io.github.bancott.deepport.data.dsh.remote.DshRepository.Session?>(null) }
     var dshNewChatTick by remember { mutableIntStateOf(0) }
+    val dshApprovals = io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.approvals.value
+    if (dshApprovals.isNotEmpty()) {
+        val approval = dshApprovals.first()
+        val approvalScope = androidx.compose.runtime.rememberCoroutineScope()
+        io.github.bancott.deepport.ui.chat.DshApprovalDialog(
+            approval = approval,
+            onAllow = {
+                approvalScope.launch { io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.respond(context, approval, true) }
+            },
+            onDeny = {
+                approvalScope.launch { io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.respond(context, approval, false) }
+            },
+        )
+    }
+
     if (showDshTest) {
         io.github.bancott.deepport.ui.settings.DshRemoteTestDialog(onDismiss = { showDshTest = false })
     }

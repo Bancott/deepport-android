@@ -293,4 +293,11 @@ object DshRepository {
             workspace.optString("workspaceId").ifBlank { workspace.optString("id") }
         }
     }
+
+    suspend fun modelProviders(context: Context): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            bridgeCall(context, "modelProviders").getOrThrow()
+        }
+    }
 }

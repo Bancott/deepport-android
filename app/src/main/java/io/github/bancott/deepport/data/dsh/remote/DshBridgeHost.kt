@@ -42,6 +42,10 @@ object DshBridgeHost {
     var frameListener: ((String) -> Unit)? = null
     @Volatile
     var eventListener: ((String) -> Unit)? = null
+    private val extraListeners = java.util.concurrent.CopyOnWriteArrayList<(String) -> Unit>()
+
+    fun addEventListener(listener: (String) -> Unit) { extraListeners.add(listener) }
+    fun removeEventListener(listener: (String) -> Unit) { extraListeners.remove(listener) }
 
     @Volatile
     private var connectDone = CountDownLatch(1)
@@ -243,6 +247,7 @@ object DshBridgeHost {
         @JavascriptInterface
         fun onEvent(json: String) {
             DshBridgeHost.eventListener?.invoke(json)
+            DshBridgeHost.extraListeners.forEach { runCatching { it(json) } }
         }
 
         @JavascriptInterface
