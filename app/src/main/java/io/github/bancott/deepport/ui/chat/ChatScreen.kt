@@ -674,14 +674,23 @@ fun ChatScreen(
                     contentDescription = "切换到 DSH 远程",
                     onClick = onToggleDsh,
                 ) {
-                    SvgIcon(R.drawable.dsh_remote_connect, tint = dshTint, size = 24.dp)
+                    SvgIcon(R.drawable.dsh_remote_connect, tint = dshTint, size = 22.dp)
                 }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = !dshMode,
-                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)),
-                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)),
+                val speakerAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (dshMode) 0f else 1f,
+                    animationSpec = androidx.compose.animation.core.tween(180),
+                    label = "speakerAlpha",
+                )
+                val speakerSlot by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = if (dshMode) 0.dp else 48.dp,
+                    animationSpec = androidx.compose.animation.core.tween(240),
+                    label = "speakerSlot",
+                )
+                Box(
+                    Modifier
+                        .width(speakerSlot)
+                        .alpha(speakerAlpha),
                 ) {
-                Spacer(Modifier.width(8.dp))
                 CircleIconButton(
                     contentDescription = if (speechOn) "关闭自动朗读" else "开启自动朗读",
                     ripple = false,
