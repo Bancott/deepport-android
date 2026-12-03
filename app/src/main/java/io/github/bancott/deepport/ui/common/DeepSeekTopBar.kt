@@ -1,6 +1,7 @@
 package io.github.bancott.deepport.ui.common
 
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.RowScope
@@ -60,9 +61,17 @@ fun DeepSeekTopBar(
                 style = DsText.titleBar,
                 color = colors.textPrimary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                overflow = if (titleMarquee) TextOverflow.Visible else TextOverflow.Ellipsis,
+                softWrap = !titleMarquee,
                 modifier = Modifier
                     .weight(1f)
+                    .then(
+                        if (titleMarquee) {
+                            Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1000)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .then(
                         if (onTitleDoubleTap != null) {
                             Modifier.pointerInput(onTitleDoubleTap) {

@@ -54,6 +54,7 @@ fun DshDrawer(
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(Unit) {
+        DshRepository.invalidate()
         DshRepository.load(context)
             .onSuccess { list ->
                 workspaces = list

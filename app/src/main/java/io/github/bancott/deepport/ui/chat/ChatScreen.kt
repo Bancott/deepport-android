@@ -385,7 +385,21 @@ fun ChatScreen(
         dshScope.launch {
             var session = dshCurrent
             if (session == null) {
-                val cwd = dshWorkspacePath ?: ""
+                var cwd = dshWorkspacePath
+                if (cwd.isNullOrBlank()) {
+                    dshRepoLocal.invalidate()
+                    dshRepoLocal.load(context).onSuccess { list ->
+                        dshWorkspaceOptions = list.map { w -> DshMenuOption(w.path, w.path.substringAfterLast('\\').ifBlank { w.path }) }
+                        dshWorkspacePath = list.firstOrNull()?.path
+                        dshWorkspace = list.firstOrNull()?.path?.substringAfterLast('\\')?.ifBlank { null } ?: "选择工作区"
+                    }
+                    cwd = dshWorkspacePath
+                }
+                if (cwd.isNullOrBlank()) {
+                    dshError = "工作区未加载，无法创建会话"
+                    dshSending = false
+                    return@launch
+                }
                 val created = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     dshRepoLocal.createSession(context, cwd)
                 }
@@ -395,6 +409,7 @@ fun ChatScreen(
                     running = true, updatedAt = System.currentTimeMillis(),
                 )
                 dshCurrent = session
+                dshRepoLocal.invalidate()
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching { dshConfig.applyAll(context, session.id) }
                     dshRepoLocal.follow(context, session.id).onSuccess { history ->

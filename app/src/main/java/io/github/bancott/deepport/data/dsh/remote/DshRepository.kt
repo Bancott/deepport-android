@@ -34,6 +34,8 @@ object DshRepository {
     @Volatile
     private var cacheAt = 0L
 
+    fun invalidate() { cache = null; cacheAt = 0L }
+
     private suspend fun ensureConnected(context: Context) {
         connectLock.withLock {
         if (connected) return
