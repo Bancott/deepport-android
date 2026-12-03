@@ -41,13 +41,13 @@ fun DshRemoteTestDialog(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("DSH 远程（测试）", color = colors.textPrimary) },
+        title = { Text("登录 DSH 远程", color = colors.textPrimary) },
         text = {
             Column {
                 OutlinedTextField(
                     value = token,
                     onValueChange = { token = it.trim() },
-                    label = { Text("账号 accessToken") },
+                    label = { Text("DSH 远程账号 token") },
                     singleLine = false,
                     maxLines = 3,
                     visualTransformation = PasswordVisualTransformation(),
@@ -56,7 +56,7 @@ fun DshRemoteTestDialog(onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = result ?: if (running) "连接中…" else "填 token 后点「开始测试」",
+                    text = result ?: if (running) "登录并连接中…" else "登录后即可在 DSH 模式下连接你的电脑",
                     style = DsText.caption.copy(fontSize = 13.sp),
                     color = colors.textSecondary,
                 )
@@ -76,7 +76,7 @@ fun DshRemoteTestDialog(onDismiss: () -> Unit) {
                         }
                     }
                 },
-            ) { Text("开始测试") }
+            ) { Text("登录并连接") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("关闭") }

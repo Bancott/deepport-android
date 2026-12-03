@@ -652,7 +652,7 @@ private fun App(isDark: Boolean) {
             onLanguage = { showLanguage = true },
             onVoiceTone = { showVoiceTone = true },
             onAbout = { navPush(Screen.About) },
-            onDshTest = { showDshTest = true },
+            onDshConnect = { showDshTest = true },
             // 充值要走「真浏览器」：支付 scheme 唤起、return_url 回跳、浏览器 Cookie 仓都只有
             // Custom Tabs / 系统浏览器具备，内置 WebView 里付不出去（详见 WebScreen 顶部说明）。
             onRecharge = {
