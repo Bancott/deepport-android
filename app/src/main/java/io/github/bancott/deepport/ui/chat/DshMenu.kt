@@ -27,7 +27,7 @@ import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
 
 /** 一处可选项：权限/模式/模型/工作区/推理等级共用。 */
-data class DshMenuOption(val id: String, val label: String)
+data class DshMenuOption(val id: String, val label: String, val iconRes: Int? = null)
 
 /** DSH 通用选择菜单：底边贴锚点顶线，列表超過高度可滚动。 */
 @Composable
@@ -66,6 +66,14 @@ fun DshPickerPopup(
                             .padding(start = 16.dp, end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (option.iconRes != null) {
+                            io.github.bancott.deepport.ui.common.SvgIcon(
+                                option.iconRes,
+                                tint = colors.textSecondary,
+                                size = 16.dp,
+                            )
+                            androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+                        }
                         Text(
                             text = option.label,
                             style = DsText.body.copy(fontSize = 15.sp),

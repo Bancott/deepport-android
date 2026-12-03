@@ -50,9 +50,9 @@ class DshConversationConfig {
 
     companion object {
         val PERMISSIONS = listOf(
-            DshMenuOption("read-only", "仅可查看"),
-            DshMenuOption("workspace-write", "工作区内修改"),
-            DshMenuOption("danger-full-access", "完全权限"),
+            DshMenuOption("read-only", "仅可查看", io.github.bancott.deepport.R.drawable.dsh_perm_read),
+            DshMenuOption("workspace-write", "工作区内修改", io.github.bancott.deepport.R.drawable.dsh_perm_write),
+            DshMenuOption("danger-full-access", "完全权限", io.github.bancott.deepport.R.drawable.dsh_perm_full),
         )
         val PRESET_LABELS = mapOf(
             "standard" to "标准模式",

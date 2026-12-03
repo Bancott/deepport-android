@@ -644,6 +644,7 @@ fun ChatScreen(
                     modelLabel = dshModelLabel,
                     onModelClick = { modelMenuPage = 0; showModelMenu = true },
                     onModelBounds = { modelBounds = it },
+                    permissionIconRes = dshConfig.permission.iconRes,
                 )
     }
 
@@ -893,7 +894,7 @@ fun ChatScreen(
                     ) { showWorkspaceMenu = true }
                     DshSelector(
                         text = dshPreset,
-                        iconRes = R.drawable.ic_enhance_outline_20,
+                        iconRes = if (dshPreset.contains("标准")) R.drawable.dsh_agent_preset else R.drawable.ic_enhance_outline_20,
                         onBounds = { presetAnchor = it },
                     ) { showPresetMenu = true }
                 }

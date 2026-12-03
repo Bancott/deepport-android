@@ -106,6 +106,7 @@ fun DsInputBar(
     onModelClick: () -> Unit = {},
     onPermissionBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
     onModelBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    permissionIconRes: Int? = null,
 ) {
     val colors = DsTheme.colors
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -207,6 +208,7 @@ fun DsInputBar(
                 onModelClick = onModelClick,
                 onPermissionBounds = onPermissionBounds,
                 onModelBounds = onModelBounds,
+                permissionIconRes = permissionIconRes,
             )
         }
         }
@@ -522,6 +524,7 @@ private fun ActionRow(
     onModelClick: () -> Unit,
     onPermissionBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
     onModelBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
+    permissionIconRes: Int?,
 ) {
     val colors = DsTheme.colors
     Row(
