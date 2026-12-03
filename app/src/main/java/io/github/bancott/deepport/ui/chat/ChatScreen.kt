@@ -76,6 +76,7 @@ import io.github.bancott.deepport.ui.common.SvgIcon
 import io.github.bancott.deepport.ui.common.SpeakerGlyph
 import io.github.bancott.deepport.ui.common.SpeakerWaveGlyph
 import io.github.bancott.deepport.ui.theme.DeepSeekTheme
+import io.github.bancott.deepport.data.dsh.remote.DshConversationConfig
 import io.github.bancott.deepport.ui.theme.DsDimen
 import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
@@ -198,6 +199,13 @@ fun ChatScreen(
     var modelMenuPage by remember { mutableIntStateOf(0) }
     var modelBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var dshAgentTeam by remember { mutableStateOf(false) }
+    val dshConfig = remember { io.github.bancott.deepport.data.dsh.remote.DshConversationConfig() }
+    var dshWorkspaceOptions by remember { mutableStateOf<List<io.github.bancott.deepport.ui.chat.DshMenuOption>>(emptyList()) }
+    var dshPresetOptions by remember { mutableStateOf<List<io.github.bancott.deepport.ui.chat.DshMenuOption>>(emptyList()) }
+    var showWorkspaceMenu by remember { mutableStateOf(false) }
+    var showPresetMenu by remember { mutableStateOf(false) }
+    var workspaceAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var presetAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var modelMenuHeightPx by remember { mutableIntStateOf(0) }
     var modelMenuItems by remember { mutableStateOf<List<Triple<String, String, String>>>(emptyList()) }
     val dshScope = rememberCoroutineScope()
@@ -319,6 +327,7 @@ fun ChatScreen(
                 )
                 dshCurrent = session
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    dshConfig.applyAll(context, session.id)
                     dshRepoLocal.follow(context, session.id).onSuccess { dshMessages = it }
                 }
             }
@@ -333,6 +342,9 @@ fun ChatScreen(
         if (dshMode) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 dshRepo.load(context).onSuccess { list ->
+                    dshWorkspaceOptions = list.map { w ->
+                        DshMenuOption(w.path, w.path.substringAfterLast('\\').ifBlank { w.path })
+                    }
                     dshWorkspacePath = list.firstOrNull()?.path
                     dshWorkspace = list.firstOrNull()?.path?.substringAfterLast('\\')?.ifBlank { null } ?: "选择工作区"
                 }
@@ -645,8 +657,16 @@ fun ChatScreen(
                         .padding(start = DsDimen.InputHorizontalPadding + 12.dp, end = DsDimen.InputHorizontalPadding + 12.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    DshSelector(text = dshWorkspace, iconRes = R.drawable.ic_folder_outline_20) {}
-                    DshSelector(text = dshPreset, iconRes = R.drawable.ic_enhance_outline_20) {}
+                    DshSelector(
+                        text = dshWorkspace,
+                        iconRes = R.drawable.ic_folder_outline_20,
+                        onBounds = { workspaceAnchor = it },
+                    ) { showWorkspaceMenu = true }
+                    DshSelector(
+                        text = dshPreset,
+                        iconRes = R.drawable.ic_enhance_outline_20,
+                        onBounds = { presetAnchor = it },
+                    ) { showPresetMenu = true }
                 }
             }
             Box(
@@ -685,10 +705,21 @@ fun ChatScreen(
                             Column {
                                 DSH_PERMISSION_ACTIONS.forEachIndexed { index, item ->
                                     if (index > 0) SessionMenuDivider()
-                                    SessionMenuItem(item.first, item.second) {
-                                        dshPermission = index
-                                        showPermissionMenu = false
-                                    }
+                                    DshMenuOptionConfigSelect(
+                                        option = DshConversationConfig.PERMISSIONS.getOrNull(index),
+                                        onSelected = { option ->
+                                            dshConfig.permission = option
+                                            showPermissionMenu = false
+                                            val session = dshCurrent
+                                            if (session != null) {
+                                                dshScope.launch {
+                                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                        dshConfig.applyPermission(context, session.id)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -831,6 +862,39 @@ fun ChatScreen(
                 }
             }
 
+            DshPickerPopup(
+                expanded = showWorkspaceMenu,
+                onDismissRequest = { showWorkspaceMenu = false },
+                anchor = workspaceAnchor,
+                options = dshWorkspaceOptions,
+                selectedId = dshWorkspacePath,
+                onSelect = { option ->
+                    showWorkspaceMenu = false
+                    dshWorkspacePath = option.id
+                    dshWorkspace = option.label
+                },
+            )
+            DshPickerPopup(
+                expanded = showPresetMenu,
+                onDismissRequest = { showPresetMenu = false },
+                anchor = presetAnchor,
+                options = dshPresetOptions,
+                selectedId = dshPresetOptions.firstOrNull { it.label == dshPreset }?.id,
+                onSelect = { option ->
+                    showPresetMenu = false
+                    dshPreset = option.label
+                    dshConfig.preset = option
+                    val session = dshCurrent
+                    if (session != null) {
+                        dshScope.launch {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                dshConfig.applyPreset(context, session.id)
+                            }
+                        }
+                    }
+                },
+            )
+
             AnimatedVisibility(
                 visible = panelVisible,
                 // 只要「高度展开/收起」：面板从输入栏下方长出来，把输入栏自然顶上去；
@@ -935,11 +999,17 @@ fun ChatScreen(
 }
 
 @Composable
-private fun DshSelector(text: String, iconRes: Int, onClick: () -> Unit) {
+private fun DshSelector(
+    text: String,
+    iconRes: Int,
+    onBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    onClick: () -> Unit,
+) {
     val colors = DsTheme.colors
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
+            .onGloballyPositioned { onBounds(it.boundsInWindow()) }
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -982,6 +1052,15 @@ private fun DshMenuRow(label: String, arrow: Boolean, onClick: () -> Unit) {
             Text("›", style = DsText.body.copy(fontSize = 18.sp), color = colors.textSecondary)
         }
     }
+}
+
+@Composable
+private fun DshMenuOptionConfigSelect(
+    option: io.github.bancott.deepport.ui.chat.DshMenuOption?,
+    onSelected: (io.github.bancott.deepport.ui.chat.DshMenuOption) -> Unit,
+) {
+    if (option == null) return
+    SessionMenuItem(option.label, R.drawable.ic_edit_outline_20) { onSelected(option) }
 }
 
 private val DSH_PERMISSIONS = listOf("仅可查看", "工作区内修改", "完全权限")
