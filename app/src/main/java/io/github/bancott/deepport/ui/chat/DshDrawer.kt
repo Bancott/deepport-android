@@ -106,7 +106,7 @@ fun DshDrawer(
                                     .clickable {
                                         expanded = if (open) expanded - workspace.path else expanded + workspace.path
                                     }
-                                    .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
+                                    .padding(start = 20.dp, end = 28.dp, top = 14.dp, bottom = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 SvgIcon(R.drawable.ic_folder_outline_20, tint = colors.textSecondary, size = 16.dp)
@@ -121,7 +121,7 @@ fun DshDrawer(
                                 )
                                 androidx.compose.material3.Text(
                                     text = if (open) "▾" else "▸",
-                                    style = DsText.caption.copy(fontSize = 12.sp),
+                                    style = DsText.caption.copy(fontSize = 18.sp),
                                     color = colors.textTertiary,
                                 )
                             }
@@ -132,7 +132,7 @@ fun DshDrawer(
                                     Modifier
                                         .fillMaxWidth()
                                         .clickable { onSessionClick(session) }
-                                        .padding(start = 44.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                                        .padding(start = 44.dp, end = 28.dp, top = 10.dp, bottom = 10.dp),
                                 ) {
                                     androidx.compose.material3.Text(
                                         text = session.title,
