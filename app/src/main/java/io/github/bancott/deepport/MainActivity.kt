@@ -62,6 +62,7 @@ import io.github.bancott.deepport.ui.chat.ChatScreen
 import io.github.bancott.deepport.ui.chat.ChatViewModel
 import io.github.bancott.deepport.ui.chat.ConfirmDialog
 import io.github.bancott.deepport.ui.chat.ConversationDrawer
+import io.github.bancott.deepport.ui.chat.DshDrawer
 import io.github.bancott.deepport.ui.chat.ConversationUi
 import io.github.bancott.deepport.ui.chat.DrawerUiState
 import io.github.bancott.deepport.ui.chat.PushDrawerLayout
@@ -637,6 +638,12 @@ private fun App(isDark: Boolean) {
             // 搜索层盖在上面时关掉抽屉手势，避免滑动穿透改 progress
             gesturesEnabled = !drawerSearchOpen,
             drawer = { modifier ->
+                if (dshMode) {
+                    DshDrawer(
+                        modifier = modifier,
+                        onClose = { setDrawerOpen(false) },
+                    )
+                } else {
                 ConversationDrawer(
                     state = drawer,
                     modifier = modifier,
@@ -681,6 +688,7 @@ private fun App(isDark: Boolean) {
                         navPush(Screen.Settings)
                     },
                 )
+                }
             },
         ) {
             ChatScreen(
