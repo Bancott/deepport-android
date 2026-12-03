@@ -706,15 +706,23 @@ fun ChatScreen(
                         else -> 3
                     }
                     Popup(
-                        alignment = Alignment.TopStart,
-                        offset = if (mb != null && boxb != null) {
-                            val heightPx = if (modelMenuHeightPx > 0) modelMenuHeightPx else (itemHeightPx * rows).toInt()
-                            androidx.compose.ui.unit.IntOffset(
-                                (mb.center.x - boxb.left - menuWidthPx / 2f).toInt(),
-                                (mb.top - boxb.top - heightPx - gapPx2).toInt(),
-                            )
-                        } else {
-                            androidx.compose.ui.unit.IntOffset(16, -300)
+                        popupPositionProvider = object : androidx.compose.ui.window.PopupPositionProvider {
+                            override fun calculatePosition(
+                                anchorBounds: androidx.compose.ui.unit.IntRect,
+                                windowSize: androidx.compose.ui.unit.IntSize,
+                                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                                popupContentSize: androidx.compose.ui.unit.IntSize,
+                            ): androidx.compose.ui.unit.IntOffset {
+                                val anchor = modelBounds
+                                return if (anchor != null) {
+                                    androidx.compose.ui.unit.IntOffset(
+                                        (anchor.center.x - popupContentSize.width / 2f).toInt(),
+                                        (anchor.top - popupContentSize.height - gapPx2).toInt(),
+                                    )
+                                } else {
+                                    androidx.compose.ui.unit.IntOffset(16, 200)
+                                }
+                            }
                         },
                         onDismissRequest = { showModelMenu = false },
                         properties = androidx.compose.ui.window.PopupProperties(focusable = true),
