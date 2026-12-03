@@ -19,8 +19,15 @@ fun DshApprovalDialog(
 ) {
     val colors = DsTheme.colors
     AlertDialog(
-        onDismissRequest = onDeny,
-        title = { Text("需要授权", color = colors.textPrimary) },
+        onDismissRequest = {},
+        title = {
+            androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Text("需要授权", color = colors.textPrimary, modifier = Modifier.weight(1f))
+                TextButton(onClick = onDeny) { Text("×") }
+            }
+        },
         text = {
             androidx.compose.foundation.layout.Column {
                 Text(

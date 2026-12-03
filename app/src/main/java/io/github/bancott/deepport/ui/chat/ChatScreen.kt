@@ -466,6 +466,28 @@ fun ChatScreen(
                                     modelMenuItems = list2
                                     modelGroupNames = names2
                                 }
+                                val cur = root.optJSONObject("current")
+                                if (cur != null) {
+                                    val pid = cur.optString("provider")
+                                    val mid = cur.optString("model")
+                                    val effort = cur.optString("reasoningEffort")
+                                    val name = list2.firstOrNull { it.second == mid && it.first == pid }?.third ?: mid
+                                    if (mid.isNotBlank()) {
+                                        dshModelProvider = pid.ifBlank { null }
+                                        dshModelId = mid.ifBlank { null }
+                                        dshConfig.provider = pid.ifBlank { null }
+                                        dshConfig.model = name.takeIf { it.isNotBlank() }?.let { DshMenuOption(mid, it) }
+                                        val eff = DshConversationConfig.EFFORTS.firstOrNull { it.id == effort }
+                                        if (eff != null) {
+                                            dshEffort = eff.id
+                                            dshEffortLabel = eff.label
+                                            dshConfig.effort = eff
+                                            dshModelLabel = "$name · ${eff.label}"
+                                        } else {
+                                            dshModelLabel = name
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
