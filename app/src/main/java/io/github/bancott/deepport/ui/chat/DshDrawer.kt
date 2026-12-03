@@ -41,6 +41,9 @@ fun DshDrawer(
     modifier: Modifier = Modifier,
     onSessionClick: (DshRepository.Session) -> Unit = {},
     onClose: () -> Unit = {},
+    userName: String = "",
+    avatarUrl: String = "",
+    onFooterClick: () -> Unit = {},
 ) {
     val colors = DsTheme.colors
     val context = LocalContext.current
@@ -93,7 +96,7 @@ fun DshDrawer(
                     modifier = Modifier.padding(20.dp),
                 )
 
-                else -> LazyColumn(Modifier.fillMaxSize()) {
+                else -> LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                     workspaces.forEach { workspace ->
                         val open = workspace.path in expanded
                         item(key = "w-${workspace.path}") {
@@ -150,6 +153,9 @@ fun DshDrawer(
                         }
                     }
                 }
+            }
+            Column(Modifier.height(FooterSlotHeight)) {
+                DrawerFooter(name = userName, avatarUrl = avatarUrl, onClick = onFooterClick)
             }
         }
     }

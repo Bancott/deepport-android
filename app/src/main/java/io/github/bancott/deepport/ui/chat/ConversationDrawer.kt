@@ -913,7 +913,7 @@ private fun MultiSelectBar(
 }
 
 @Composable
-private fun DrawerFooter(name: String, avatarUrl: String, onClick: () -> Unit) {
+internal fun DrawerFooter(name: String, avatarUrl: String, onClick: () -> Unit) {
     val colors = DsTheme.colors
     val loggedIn = avatarUrl.isNotBlank() || name.isNotBlank()
     Row(
@@ -947,4 +947,4 @@ private fun DrawerFooter(name: String, avatarUrl: String, onClick: () -> Unit) {
 private val HeaderSlotHeight = 50.dp
 
 /** 底栏槽位固定高度：账户行与多选栏同高 */
-private val FooterSlotHeight = 64.dp
+internal val FooterSlotHeight = 64.dp

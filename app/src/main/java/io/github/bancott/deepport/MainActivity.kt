@@ -642,6 +642,12 @@ private fun App(isDark: Boolean) {
                     DshDrawer(
                         modifier = modifier,
                         onClose = { setDrawerOpen(false) },
+                        userName = store.userName,
+                        avatarUrl = store.userAvatar,
+                        onFooterClick = {
+                            setDrawerOpen(false)
+                            navPush(Screen.Settings)
+                        },
                     )
                 } else {
                 ConversationDrawer(
