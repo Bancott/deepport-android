@@ -363,6 +363,18 @@ fun ChatScreen(
                             if (eventType == "turn/end") {
                                 dshStreaming = ""
                                 dshThinking = ""
+                                dshRepoLocal.invalidate()
+                                io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.bumpRefresh()
+                                dshScope.launch {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        dshRepoLocal.detail(context, sessionId).onSuccess { raw ->
+                                            val title = runCatching { org.json.JSONObject(raw).optString("title") }.getOrDefault("")
+                                            if (title.isNotBlank()) {
+                                                dshCurrent = dshCurrent?.copy(title = title)
+                                            }
+                                        }
+                                    }
+                                }
                                 dshScope.launch {
                                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                         dshRepoLocal.messages(context, sessionId).onSuccess { dshMessages = it }
@@ -428,6 +440,8 @@ fun ChatScreen(
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 dshRepoLocal.send(context, session.id, text).onFailure { dshError = it.message }
             }
+            dshRepoLocal.invalidate()
+            io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.bumpRefresh()
             dshSending = false
         }
     }
