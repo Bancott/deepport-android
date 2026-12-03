@@ -2,6 +2,7 @@ package io.github.bancott.deepport.ui.chat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -83,6 +84,7 @@ fun DshDrawer(
                 )
                 Spacer(Modifier.weight(1f))
             }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 loading -> Column(
                     Modifier.fillMaxWidth().padding(top = 40.dp),
@@ -96,7 +98,7 @@ fun DshDrawer(
                     modifier = Modifier.padding(20.dp),
                 )
 
-                else -> LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                else -> LazyColumn(Modifier.fillMaxSize()) {
                     workspaces.forEach { workspace ->
                         val open = workspace.path in expanded
                         item(key = "w-${workspace.path}") {
@@ -153,6 +155,7 @@ fun DshDrawer(
                         }
                     }
                 }
+            }
             }
             Column(Modifier.height(FooterSlotHeight)) {
                 DrawerFooter(name = userName, avatarUrl = avatarUrl, onClick = onFooterClick)
