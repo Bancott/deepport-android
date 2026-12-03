@@ -225,4 +225,18 @@ object DshRepository {
             DshBridgeHost.call("sessionDetail", JSONArray().put(sessionId)).getOrThrow()
         }
     }
+
+    suspend fun runCommand(context: Context, sessionId: String, line: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            DshBridgeHost.call("runCommand", JSONArray().put(sessionId).put(line)).getOrThrow()
+        }
+    }
+
+    suspend fun permissionCatalog(context: Context): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            DshBridgeHost.call("permissionCatalog").getOrThrow()
+        }
+    }
 }

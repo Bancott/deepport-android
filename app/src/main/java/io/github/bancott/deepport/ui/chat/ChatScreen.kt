@@ -209,6 +209,7 @@ fun ChatScreen(
     var presetAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var modelMenuHeightPx by remember { mutableIntStateOf(0) }
     var modelMenuItems by remember { mutableStateOf<List<Triple<String, String, String>>>(emptyList()) }
+    var modelGroupNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val dshScope = rememberCoroutineScope()
     val dshRepoLocal = io.github.bancott.deepport.data.dsh.remote.DshRepository
     var permissionBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
@@ -249,15 +250,18 @@ fun ChatScreen(
                 dshRepoLocal.follow(context, session.id).onSuccess { dshMessages = it }
                 dshRepoLocal.detail(context, session.id).onSuccess { raw ->
                     runCatching {
-                        Regex("\"permission(?:Preset)?\"\\s*:\\s*\"([a-z0-9-]+)\"").find(raw)?.groupValues?.getOrNull(1)?.let { id ->
-                            DshConversationConfig.PERMISSIONS.firstOrNull { it.id == id }?.let { option ->
-                                dshConfig.permission = option
-                                dshPermissionLabel = option.label
-                            }
-                        }
                         Regex("\"agentPreset\"\\s*:\\s*\"([a-z0-9-]+)\"").find(raw)?.groupValues?.getOrNull(1)?.let { id ->
                             DshConversationConfig.PRESET_LABELS[id]?.let { dshPreset = it }
                         }
+                    }
+                }
+                dshRepoLocal.runCommand(context, session.id, "/permission").onSuccess { out ->
+                    val lower = out.lowercase()
+                    val found = DshConversationConfig.PERMISSIONS.firstOrNull { lower.contains(it.id) }
+                        ?: DshConversationConfig.PERMISSIONS.firstOrNull { lower.contains(it.label) }
+                    if (found != null) {
+                        dshConfig.permission = found
+                        dshPermissionLabel = found.label
                     }
                 }
                 dshRepoLocal.models(context, session.id).onSuccess { json ->
@@ -265,10 +269,12 @@ fun ChatScreen(
                         val root = org.json.JSONObject(json)
                         val groups = root.optJSONArray("groups") ?: root.optJSONArray("providers") ?: root.optJSONArray("items")
                         val list = ArrayList<Triple<String, String, String>>()
+                        val groupTitles = HashMap<String, String>()
                         if (groups != null) {
                             for (i in 0 until groups.length()) {
                                 val group = groups.optJSONObject(i) ?: continue
                                 val pid = group.optString("id").ifBlank { group.optString("provider") }
+                                groupTitles[pid] = group.optString("name").ifBlank { pid }
                                 val models = group.optJSONArray("models") ?: continue
                                 for (j in 0 until models.length()) {
                                     val m = models.optJSONObject(j) ?: continue
@@ -279,6 +285,7 @@ fun ChatScreen(
                             }
                         }
                         modelMenuItems = list
+                        modelGroupNames = groupTitles
                         val current = root.optJSONObject("current")
                         if (current != null) {
                             val pid = current.optString("provider")
@@ -823,10 +830,28 @@ fun ChatScreen(
                                         if (modelMenuItems.isEmpty()) {
                                             DshMenuRow("暂无可用模型", arrow = false) {}
                                         } else {
-                                            modelMenuItems.take(8).forEachIndexed { index, item ->
-                                                if (index > 0) SessionMenuDivider()
+                                            var lastGroup: String? = null
+                                            modelMenuItems.take(12).forEachIndexed { index, item ->
                                                 val (provider, modelId, name) = item
-                                                DshMenuRow(name, arrow = false) {
+                                                val groupName = modelGroupNames[provider] ?: provider
+                                                if (groupName != lastGroup) {
+                                                    if (index > 0) SessionMenuDivider()
+                                                    Row(
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
+                                                    ) {
+                                                        Text(
+                                                            text = groupName,
+                                                            style = DsText.caption.copy(fontSize = 12.sp),
+                                                            color = colors.textSecondary,
+                                                        )
+                                                    }
+                                                    lastGroup = groupName
+                                                } else {
+                                                    SessionMenuDivider()
+                                                }
+                                                DshMenuRow(name, arrow = false, dot = modelId == dshModelId) {
                                                     dshModelProvider = provider
                                                     dshModelId = modelId
                                                     dshModelLabel = name.take(10)
@@ -848,7 +873,7 @@ fun ChatScreen(
                                         SessionMenuDivider()
                                         listOf("low" to "低", "medium" to "中", "high" to "高").forEachIndexed { index, item ->
                                             if (index > 0) SessionMenuDivider()
-                                            DshMenuRow("推理等级：" + item.second, arrow = false) {
+                                            DshMenuRow("推理等级：" + item.second, arrow = false, dot = item.first == dshEffort) {
                                                 dshEffort = item.first
                                                 dshModelLabel = (dshModelId ?: "模型") + " · " + item.second
                                                 showModelMenu = false
@@ -1042,7 +1067,7 @@ private val DSH_PERMISSION_ACTIONS = listOf(
 )
 
 @Composable
-private fun DshMenuRow(label: String, arrow: Boolean, onClick: () -> Unit) {
+private fun DshMenuRow(label: String, arrow: Boolean, dot: Boolean = false, onClick: () -> Unit) {
     val colors = DsTheme.colors
     Row(
         Modifier
@@ -1058,6 +1083,14 @@ private fun DshMenuRow(label: String, arrow: Boolean, onClick: () -> Unit) {
             color = colors.textPrimary,
             modifier = Modifier.weight(1f),
         )
+        if (dot) {
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .padding(end = 8.dp)
+                    .size(7.dp)
+                    .background(androidx.compose.ui.graphics.Color(0xFF34C759), androidx.compose.foundation.shape.CircleShape),
+            )
+        }
         if (arrow) {
             Text("›", style = DsText.body.copy(fontSize = 18.sp), color = colors.textSecondary)
         }
