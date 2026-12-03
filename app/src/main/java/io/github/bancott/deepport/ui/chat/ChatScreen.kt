@@ -671,7 +671,7 @@ fun ChatScreen(
                     label = "dshTint",
                 )
                 val dshShift by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = if (dshMode) 48.dp else 0.dp,
+                    targetValue = if (dshMode) 56.dp else 0.dp,
                     animationSpec = androidx.compose.animation.core.tween(240),
                     label = "dshShift",
                 )
@@ -682,6 +682,7 @@ fun ChatScreen(
                 ) {
                     SvgIcon(R.drawable.dsh_remote_connect, tint = dshTint, size = 22.dp)
                 }
+                Spacer(Modifier.width(8.dp))
                 val speakerAlpha by androidx.compose.animation.core.animateFloatAsState(
                     targetValue = if (dshMode) 0f else 1f,
                     animationSpec = androidx.compose.animation.core.tween(180),
@@ -689,7 +690,7 @@ fun ChatScreen(
                 )
                 Box(
                     Modifier
-                        .width(48.dp)
+                        .width(40.dp)
                         .alpha(speakerAlpha),
                 ) {
                 CircleIconButton(
