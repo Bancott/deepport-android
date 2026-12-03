@@ -61,9 +61,10 @@ class DshConversationConfig {
             "debug" to "调试模式",
         )
         val EFFORTS = listOf(
+            DshMenuOption("off", "关闭"),
             DshMenuOption("low", "低"),
-            DshMenuOption("medium", "中"),
             DshMenuOption("high", "高"),
+            DshMenuOption("max", "最高"),
         )
     }
 }

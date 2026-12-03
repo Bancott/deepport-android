@@ -210,6 +210,7 @@ fun ChatScreen(
     var modelMenuHeightPx by remember { mutableIntStateOf(0) }
     var modelMenuItems by remember { mutableStateOf<List<Triple<String, String, String>>>(emptyList()) }
     var modelGroupNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var modelEfforts by remember { mutableStateOf(DshConversationConfig.EFFORTS) }
     val dshScope = rememberCoroutineScope()
     val dshRepoLocal = io.github.bancott.deepport.data.dsh.remote.DshRepository
     var permissionBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
@@ -256,9 +257,8 @@ fun ChatScreen(
                     }
                 }
                 dshRepoLocal.runCommand(context, session.id, "/permission").onSuccess { out ->
-                    val lower = out.lowercase()
-                    val found = DshConversationConfig.PERMISSIONS.firstOrNull { lower.contains(it.id) }
-                        ?: DshConversationConfig.PERMISSIONS.firstOrNull { lower.contains(it.label) }
+                    val current = Regex("current preset ([a-z0-9-]+)").find(out.lowercase())?.groupValues?.getOrNull(1)
+                    val found = DshConversationConfig.PERMISSIONS.firstOrNull { it.id == current }
                     if (found != null) {
                         dshConfig.permission = found
                         dshPermissionLabel = found.label
@@ -286,6 +286,35 @@ fun ChatScreen(
                         }
                         modelMenuItems = list
                         modelGroupNames = groupTitles
+                        val effortMap = LinkedHashMap<String, String>()
+                        runCatching {
+                            val g = root.optJSONArray("groups")
+                            if (g != null) {
+                                for (gi in 0 until g.length()) {
+                                    val grp = g.optJSONObject(gi) ?: continue
+                                    val ms = grp.optJSONArray("models") ?: continue
+                                    for (mi in 0 until ms.length()) {
+                                        val m = ms.optJSONObject(mi) ?: continue
+                                        val es = m.optJSONObject("reasoning")?.optJSONArray("efforts") ?: continue
+                                        for (ei in 0 until es.length()) {
+                                            val e = es.optJSONObject(ei) ?: continue
+                                            val id = e.optString("id")
+                                            if (id.isBlank() || effortMap.containsKey(id)) continue
+                                            effortMap[id] = when (id) {
+                                                "off" -> "关闭"
+                                                "low" -> "低"
+                                                "high" -> "高"
+                                                "max" -> "最高"
+                                                else -> e.optString("name").ifBlank { id }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (effortMap.isNotEmpty()) {
+                            modelEfforts = effortMap.map { (id, label) -> DshMenuOption(id, label) }
+                        }
                         val current = root.optJSONObject("current")
                         if (current != null) {
                             val pid = current.optString("provider")
@@ -293,12 +322,13 @@ fun ChatScreen(
                             val effort = current.optString("reasoningEffort")
                             dshModelProvider = pid.ifBlank { null }
                             dshModelId = mid.ifBlank { null }
-                            val name = list.firstOrNull { it.second == mid }?.third ?: mid
-                            val effortLabel = DshConversationConfig.EFFORTS.firstOrNull { it.id == effort }?.label
+                            if (effort.isNotBlank()) dshEffort = effort
+                            val name = list.firstOrNull { it.second == mid && it.first == pid }?.third ?: mid
+                            val effortLabel = modelEfforts.firstOrNull { it.id == effort }?.label
                             if (name.isNotBlank()) {
                                 dshModelLabel = if (effortLabel != null) "$name · $effortLabel" else name
                             }
-                            effortLabel?.let { dshEffortLabel = it }
+                            if (effortLabel != null) dshEffortLabel = effortLabel
                         }
                     }
                 }
@@ -851,7 +881,7 @@ fun ChatScreen(
                                                 } else {
                                                     SessionMenuDivider()
                                                 }
-                                                DshMenuRow(name, arrow = false, dot = modelId == dshModelId) {
+                                                DshMenuRow(name, arrow = false, dot = modelId == dshModelId && provider == dshModelProvider) {
                                                     dshModelProvider = provider
                                                     dshModelId = modelId
                                                     dshModelLabel = name.take(10)
@@ -871,11 +901,12 @@ fun ChatScreen(
                                     else -> {
                                         DshMenuRow("返回", arrow = false) { modelMenuPage = 0 }
                                         SessionMenuDivider()
-                                        listOf("low" to "低", "medium" to "中", "high" to "高").forEachIndexed { index, item ->
+                                        modelEfforts.forEachIndexed { index, effortOption ->
                                             if (index > 0) SessionMenuDivider()
-                                            DshMenuRow("推理等级：" + item.second, arrow = false, dot = item.first == dshEffort) {
-                                                dshEffort = item.first
-                                                dshModelLabel = (dshModelId ?: "模型") + " · " + item.second
+                                            DshMenuRow("推理等级：" + effortOption.label, arrow = false, dot = effortOption.id == dshEffort) {
+                                                dshEffort = effortOption.id
+                                                dshModelLabel = (dshModelId ?: "模型") + " · " + effortOption.label
+                                                dshEffortLabel = effortOption.label
                                                 showModelMenu = false
                                                 val session = dshCurrent
                                                 val provider = dshModelProvider
@@ -883,7 +914,7 @@ fun ChatScreen(
                                                 if (session != null && provider != null && model != null) {
                                                     dshScope.launch {
                                                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                            dshRepoLocal.selectModel(context, session.id, provider, model, item.first)
+                                                            dshRepoLocal.selectModel(context, session.id, provider, model, effortOption.id)
                                                         }
                                                     }
                                                 }
