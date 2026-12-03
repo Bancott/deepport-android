@@ -189,6 +189,7 @@ fun ChatScreen(
     var dshThinking by remember { mutableStateOf("") }
     var dshSending by remember { mutableStateOf(false) }
     var dshWorkspacePath by remember { mutableStateOf<String?>(null) }
+    var dshWorkspaceId by remember { mutableStateOf<String?>(null) }
     var dshError by remember { mutableStateOf<String?>(null) }
     var dshLoading by remember { mutableStateOf(false) }
     var dshModelLabel by remember { mutableStateOf("模型与强度") }
@@ -401,7 +402,9 @@ fun ChatScreen(
                     return@launch
                 }
                 val created = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    dshRepoLocal.createSession(context, cwd)
+                    val ws = dshWorkspaceId
+                    if (!ws.isNullOrBlank()) dshRepoLocal.createSessionIn(context, ws)
+                    else dshRepoLocal.createSession(context, cwd)
                 }
                 created.onFailure { dshError = it.message; dshSending = false; return@launch }
                 session = io.github.bancott.deepport.data.dsh.remote.DshRepository.Session(
@@ -988,6 +991,7 @@ fun ChatScreen(
                 selectedId = dshWorkspacePath,
                 onSelect = { option ->
                     showWorkspaceMenu = false
+                    dshWorkspaceId = option.id
                     dshWorkspacePath = option.id
                     dshWorkspace = option.label
                 },
@@ -1191,6 +1195,9 @@ private fun DshMenuOptionConfigSelect(
 
 private val DSH_PRESET_LABELS = mapOf(
     "standard" to "标准模式",
+    "ptc" to "PTC 模式",
+    "minimal" to "极简模式",
+    "creative" to "创造模式",
     "plan" to "计划模式",
     "ask" to "问答模式",
     "debug" to "调试模式",

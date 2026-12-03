@@ -246,4 +246,33 @@ object DshRepository {
             DshBridgeHost.call("permissionCatalog").getOrThrow()
         }
     }
+
+    data class WorkspaceRef(val id: String, val path: String, val title: String)
+
+    suspend fun workspaces(context: Context): Result<List<WorkspaceRef>> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            val json = bridgeCall(context, "workspaces").getOrThrow()
+            val root = JSONObject(json)
+            val items = root.optJSONArray("items") ?: JSONArray()
+            val out = ArrayList<WorkspaceRef>()
+            for (i in 0 until items.length()) {
+                val o = items.optJSONObject(i) ?: continue
+                out += WorkspaceRef(
+                    id = o.optString("workspaceId"),
+                    path = o.optString("path"),
+                    title = o.optString("title").ifBlank { o.optString("path") },
+                )
+            }
+            out
+        }
+    }
+
+    suspend fun createSessionIn(context: Context, workspaceId: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            val json = bridgeCall(context, "createSessionIn", JSONArray().put(workspaceId)).getOrThrow()
+            JSONObject(json).optString("sessionId")
+        }
+    }
 }

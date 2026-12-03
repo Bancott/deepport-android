@@ -54,15 +54,18 @@ fun DshDrawer(
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(Unit) {
-        DshRepository.invalidate()
-        DshRepository.load(context)
-            .onSuccess { list ->
-                workspaces = list
-                list.firstOrNull()?.let { expanded = setOf(it.path) }
-                error = null
-            }
-            .onFailure { error = it.message }
-        loading = false
+        while (true) {
+            DshRepository.invalidate()
+            DshRepository.load(context)
+                .onSuccess { list ->
+                    workspaces = list
+                    if (expanded.isEmpty()) list.firstOrNull()?.let { expanded = setOf(it.path) }
+                    error = null
+                }
+                .onFailure { if (workspaces.isEmpty()) error = it.message }
+            loading = false
+            kotlinx.coroutines.delay(3000)
+        }
     }
 
     Surface(modifier = modifier.fillMaxHeight(), color = colors.drawerSurface) {
