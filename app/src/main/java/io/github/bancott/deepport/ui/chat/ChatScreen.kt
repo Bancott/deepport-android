@@ -348,7 +348,7 @@ fun ChatScreen(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                if (state.isEmpty) {
+                if (state.isEmpty || dshMode) {
                     androidx.compose.animation.AnimatedContent(
                         targetState = dshMode,
                         transitionSpec = {
@@ -459,7 +459,7 @@ fun ChatScreen(
                 }
             }
 
-            if (dshMode && state.isEmpty) {
+            if (dshMode) {
                 Row(
                     Modifier
                         .fillMaxWidth()
