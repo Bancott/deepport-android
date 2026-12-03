@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -197,6 +198,7 @@ fun ChatScreen(
     var modelMenuPage by remember { mutableIntStateOf(0) }
     var modelBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var dshAgentTeam by remember { mutableStateOf(false) }
+    var modelMenuHeightPx by remember { mutableIntStateOf(0) }
     var modelMenuItems by remember { mutableStateOf<List<Triple<String, String, String>>>(emptyList()) }
     val dshScope = rememberCoroutineScope()
     val dshRepoLocal = io.github.bancott.deepport.data.dsh.remote.DshRepository
@@ -706,9 +708,10 @@ fun ChatScreen(
                     Popup(
                         alignment = Alignment.TopStart,
                         offset = if (mb != null && boxb != null) {
+                            val heightPx = if (modelMenuHeightPx > 0) modelMenuHeightPx else (itemHeightPx * rows).toInt()
                             androidx.compose.ui.unit.IntOffset(
                                 (mb.center.x - boxb.left - menuWidthPx / 2f).toInt(),
-                                (mb.top - boxb.top - itemHeightPx * rows - gapPx2).toInt(),
+                                (mb.top - boxb.top - heightPx - gapPx2).toInt(),
                             )
                         } else {
                             androidx.compose.ui.unit.IntOffset(16, -300)
@@ -717,7 +720,9 @@ fun ChatScreen(
                         properties = androidx.compose.ui.window.PopupProperties(focusable = true),
                     ) {
                         Surface(
-                            modifier = Modifier.width(200.dp),
+                            modifier = Modifier
+                                .width(200.dp)
+                                .onSizeChanged { modelMenuHeightPx = it.height },
                             shape = RoundedCornerShape(MenuCorner),
                             color = colors.surface3,
                             shadowElevation = 8.dp,
@@ -744,6 +749,11 @@ fun ChatScreen(
                                             )
                                             Switch(
                                                 checked = dshAgentTeam,
+                                                colors = androidx.compose.material3.SwitchDefaults.colors(
+                                                    uncheckedThumbColor = colors.textSecondary,
+                                                    uncheckedTrackColor = colors.surface1,
+                                                    uncheckedBorderColor = colors.outline,
+                                                ),
                                                 onCheckedChange = { value ->
                                                     dshAgentTeam = value
                                                     val session = dshCurrent
