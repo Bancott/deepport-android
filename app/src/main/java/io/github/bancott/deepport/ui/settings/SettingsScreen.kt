@@ -155,6 +155,12 @@ fun SettingsScreen(
                     value = accountLabel,
                     onClick = onAccount,
                 )
+                SettingsRow(
+                    R.drawable.dsh_remote_connect,
+                    "远程连接 DSH",
+                    value = "登录",
+                    onClick = onDshConnect,
+                )
                 SettingsRow(R.drawable.ic_data_regular, "数据管理", onClick = onData)
                 // 这两项是复刻版新增：官方壳不接官方账号体系，但模型 Key 必须有地方配。
                 SettingsRow(R.drawable.ic_enhance_outline_20, "模型设置", value = modelLabel, onClick = onModel)
