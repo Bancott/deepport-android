@@ -245,6 +245,7 @@ private fun App(isDark: Boolean) {
     var showDshTest by remember { mutableStateOf(false) }
     var dshMode by remember { mutableStateOf(false) }
     var dshSession by remember { mutableStateOf<io.github.bancott.deepport.data.dsh.remote.DshRepository.Session?>(null) }
+    var dshNewChatTick by remember { mutableIntStateOf(0) }
     if (showDshTest) {
         io.github.bancott.deepport.ui.settings.DshRemoteTestDialog(onDismiss = { showDshTest = false })
     }
@@ -708,11 +709,19 @@ private fun App(isDark: Boolean) {
                 // 官方顶栏左键是「开/关侧边栏」：抽屉开着时同一按钮点一下收起
                 onMenuClick = { setDrawerOpen(!drawerOpen) },
                 menuDescription = if (drawerOpen) "关闭会话列表" else "打开会话列表",
-                onNewChatClick = { vm.newChat() },
+                onNewChatClick = {
+                    if (dshMode) {
+                        dshSession = null
+                        dshNewChatTick++
+                    } else {
+                        vm.newChat()
+                    }
+                },
                 onToggleSpeechOutput = { vm.toggleSpeechOutput() },
                 onToggleDsh = { dshMode = !dshMode },
                 dshMode = dshMode,
                 dshSelected = dshSession,
+                dshNewChatTick = dshNewChatTick,
                 onTextChange = { vm.updateInput(it) },
                 onToggleDeepThinking = { vm.toggleDeepThinking() },
                 onToggleSmartSearch = { vm.toggleSmartSearch() },

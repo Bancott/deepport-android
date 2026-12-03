@@ -97,6 +97,7 @@ fun ChatScreen(
     onToggleDsh: () -> Unit = {},
     dshMode: Boolean = false,
     dshSelected: io.github.bancott.deepport.data.dsh.remote.DshRepository.Session? = null,
+    dshNewChatTick: Int = 0,
     /** 朗读中再点顶栏按钮：立即停止朗读 */
     onStopSpeaking: () -> Unit = {},
     onTextChange: (String) -> Unit = {},
@@ -186,6 +187,13 @@ fun ChatScreen(
     var dshSending by remember { mutableStateOf(false) }
     var dshWorkspacePath by remember { mutableStateOf<String?>(null) }
     var dshError by remember { mutableStateOf<String?>(null) }
+    var dshModelLabel by remember { mutableStateOf("模型") }
+    var dshModelProvider by remember { mutableStateOf<String?>(null) }
+    var dshModelId by remember { mutableStateOf<String?>(null) }
+    var dshEffort by remember { mutableStateOf("medium") }
+    var dshEffortLabel by remember { mutableStateOf("中") }
+    var showModelMenu by remember { mutableStateOf(false) }
+    var modelMenuItems by remember { mutableStateOf<List<Triple<String, String, String>>>(emptyList()) }
     val dshScope = rememberCoroutineScope()
     val dshRepoLocal = io.github.bancott.deepport.data.dsh.remote.DshRepository
     var permissionBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
@@ -205,6 +213,16 @@ fun ChatScreen(
         }
     }
 
+    LaunchedEffect(dshNewChatTick) {
+        if (dshNewChatTick > 0) {
+            dshCurrent = null
+            dshMessages = emptyList()
+            dshStreaming = ""
+            dshThinking = ""
+            dshError = null
+        }
+    }
+
     LaunchedEffect(dshMode, dshSelected?.id) {
         dshCurrent = dshSelected
         dshMessages = emptyList()
@@ -214,6 +232,27 @@ fun ChatScreen(
         if (dshMode && session != null) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 dshRepoLocal.follow(context, session.id).onSuccess { dshMessages = it }
+                dshRepoLocal.models(context, session.id).onSuccess { json ->
+                    runCatching {
+                        val root = org.json.JSONObject(json)
+                        val providers = root.optJSONArray("providers") ?: root.optJSONArray("items")
+                        val list = ArrayList<Triple<String, String, String>>()
+                        if (providers != null) {
+                            for (i in 0 until providers.length()) {
+                                val provider = providers.optJSONObject(i) ?: continue
+                                val pid = provider.optString("id").ifBlank { provider.optString("provider") }
+                                val models = provider.optJSONArray("models") ?: continue
+                                for (j in 0 until models.length()) {
+                                    val m = models.optJSONObject(j) ?: continue
+                                    val mid = m.optString("id").ifBlank { m.optString("model") }
+                                    val name = m.optString("name").ifBlank { mid }
+                                    if (mid.isNotBlank()) list += Triple(pid, mid, name)
+                                }
+                            }
+                        }
+                        modelMenuItems = list
+                    }
+                }
             }
         }
     }
@@ -372,8 +411,8 @@ fun ChatScreen(
                     permissionLabel = DSH_PERMISSIONS[dshPermission],
                     onPermissionClick = { showPermissionMenu = true },
                     onPermissionBounds = { permissionBounds = it },
-                    modelInitial = "默",
-                    onModelClick = {},
+                    modelLabel = dshModelLabel,
+                    onModelClick = { showModelMenu = true },
                 )
     }
 
@@ -642,6 +681,64 @@ fun ChatScreen(
                                     SessionMenuItem(item.first, item.second) {
                                         dshPermission = index
                                         showPermissionMenu = false
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (showModelMenu) {
+                    Popup(
+                        alignment = Alignment.TopStart,
+                        offset = androidx.compose.ui.unit.IntOffset(16, -300),
+                        onDismissRequest = { showModelMenu = false },
+                        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+                    ) {
+                        Surface(
+                            modifier = Modifier.width(200.dp),
+                            shape = RoundedCornerShape(MenuCorner),
+                            color = colors.surface3,
+                            shadowElevation = 8.dp,
+                        ) {
+                            Column {
+                                val efforts = listOf("low" to "低", "medium" to "中", "high" to "高")
+                                efforts.forEachIndexed { index, item ->
+                                    if (index > 0) SessionMenuDivider()
+                                    SessionMenuItem("思考强度：" + item.second, R.drawable.ic_enhance_outline_20) {
+                                        dshEffort = item.first
+                                        dshEffortLabel = item.second
+                                        dshModelLabel = (dshModelId ?: "模型") + " · " + item.second
+                                        showModelMenu = false
+                                        val session = dshCurrent
+                                        val provider = dshModelProvider
+                                        val model = dshModelId
+                                        if (session != null && provider != null && model != null) {
+                                            dshScope.launch {
+                                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                    dshRepoLocal.selectModel(context, session.id, provider, model, item.first)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (modelMenuItems.isNotEmpty()) {
+                                    SessionMenuDivider()
+                                    modelMenuItems.take(8).forEach { (provider, modelId, name) ->
+                                        SessionMenuDivider()
+                                        SessionMenuItem(name, R.drawable.ic_edit_outline_20) {
+                                            dshModelProvider = provider
+                                            dshModelId = modelId
+                                            dshModelLabel = name.take(10)
+                                            showModelMenu = false
+                                            val session = dshCurrent
+                                            if (session != null) {
+                                                dshScope.launch {
+                                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                        dshRepoLocal.selectModel(context, session.id, provider, modelId, dshEffort)
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

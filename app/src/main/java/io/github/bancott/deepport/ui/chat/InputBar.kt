@@ -99,6 +99,7 @@ fun DsInputBar(
     onSend: () -> Unit = {},
     onStop: () -> Unit = {},
     dshMode: Boolean = false,
+    modelLabel: String = "模型",
     permissionLabel: String = "工作区写入",
     onPermissionClick: () -> Unit = {},
     modelInitial: String = "默",
@@ -198,6 +199,7 @@ fun DsInputBar(
                 onSend = onSend,
                 onStop = onStop,
                 dshMode = dshMode,
+                modelLabel = modelLabel,
                 permissionLabel = permissionLabel,
                 onPermissionClick = onPermissionClick,
                 modelInitial = modelInitial,
@@ -511,6 +513,7 @@ private fun ActionRow(
     onSend: () -> Unit,
     onStop: () -> Unit,
     dshMode: Boolean,
+    modelLabel: String,
     permissionLabel: String,
     onPermissionClick: () -> Unit,
     modelInitial: String,
@@ -522,12 +525,21 @@ private fun ActionRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DsAssistChip(
-            label = "深度思考",
-            selected = state.deepThinking,
-            onClick = onToggleDeepThinking,
-            iconRes = R.raw.chip_think,
-        )
+        if (dshMode) {
+            DsAssistChip(
+                label = modelLabel,
+                selected = true,
+                onClick = onModelClick,
+                iconRes = R.raw.chip_think,
+            )
+        } else {
+            DsAssistChip(
+                label = "深度思考",
+                selected = state.deepThinking,
+                onClick = onToggleDeepThinking,
+                iconRes = R.raw.chip_think,
+            )
+        }
 
         Spacer(Modifier.width(8.dp))
 
@@ -564,16 +576,6 @@ private fun ActionRow(
         )
         // 官方操作行高 32dp：图标 26dp 居中，触摸盒同为 32dp（64dp 的触摸层不会撑高行）；
         // 右侧按钮中心距 44dp（32dp 盒 + 12dp 间距，官方实测 269.8/313.8/357.8 均匀分布）
-        if (dshMode) {
-            CircleIconButton(
-                contentDescription = "选择模型",
-                onClick = onModelClick,
-                size = 32.dp,
-            ) {
-                PlusCircleGlyph(color = colors.textPrimary, iconSize = 26.dp)
-            }
-            Spacer(Modifier.width(12.dp))
-        }
         CircleIconButton(
             contentDescription = if (attachOpen) "收起附件" else "添加附件",
             onClick = onAttachClick,
