@@ -665,11 +665,6 @@ fun ChatScreen(
                 // 空闲时仍是官方三态喇叭图标。
                 val reading = state.readingState != ReadAloudState.Idle
                 val speechOn = state.isSpeechOutputOn
-                val dshShift by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (dshMode) 34f else 0f,
-                    animationSpec = androidx.compose.animation.core.tween(240),
-                    label = "dshShift",
-                )
                 val dshTint by androidx.compose.animation.animateColorAsState(
                     targetValue = if (dshMode) colors.primary else colors.textPrimary,
                     animationSpec = androidx.compose.animation.core.tween(200),
@@ -678,9 +673,8 @@ fun ChatScreen(
                 CircleIconButton(
                     contentDescription = "切换到 DSH 远程",
                     onClick = onToggleDsh,
-                    modifier = Modifier.offset(x = dshShift.dp),
                 ) {
-                    SvgIcon(R.drawable.dsh_remote_connect, tint = dshTint, size = 22.dp)
+                    SvgIcon(R.drawable.dsh_remote_connect, tint = dshTint, size = 24.dp)
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !dshMode,
