@@ -210,4 +210,12 @@ object DshRepository {
             Unit
         }
     }
+
+    suspend fun setAgentTeam(context: Context, sessionId: String, enabled: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            DshBridgeHost.call("setAgentTeam", JSONArray().put(sessionId).put(enabled)).getOrThrow()
+            Unit
+        }
+    }
 }

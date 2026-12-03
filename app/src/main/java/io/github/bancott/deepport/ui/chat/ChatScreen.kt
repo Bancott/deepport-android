@@ -37,6 +37,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.ui.window.Popup
 import io.github.bancott.deepport.ui.common.AppText as Text
 import androidx.compose.runtime.Composable
@@ -187,12 +188,15 @@ fun ChatScreen(
     var dshSending by remember { mutableStateOf(false) }
     var dshWorkspacePath by remember { mutableStateOf<String?>(null) }
     var dshError by remember { mutableStateOf<String?>(null) }
-    var dshModelLabel by remember { mutableStateOf("模型") }
+    var dshModelLabel by remember { mutableStateOf("模型与强度") }
     var dshModelProvider by remember { mutableStateOf<String?>(null) }
     var dshModelId by remember { mutableStateOf<String?>(null) }
     var dshEffort by remember { mutableStateOf("medium") }
     var dshEffortLabel by remember { mutableStateOf("中") }
     var showModelMenu by remember { mutableStateOf(false) }
+    var modelMenuPage by remember { mutableIntStateOf(0) }
+    var modelBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var dshAgentTeam by remember { mutableStateOf(false) }
     var modelMenuItems by remember { mutableStateOf<List<Triple<String, String, String>>>(emptyList()) }
     val dshScope = rememberCoroutineScope()
     val dshRepoLocal = io.github.bancott.deepport.data.dsh.remote.DshRepository
@@ -412,7 +416,8 @@ fun ChatScreen(
                     onPermissionClick = { showPermissionMenu = true },
                     onPermissionBounds = { permissionBounds = it },
                     modelLabel = dshModelLabel,
-                    onModelClick = { showModelMenu = true },
+                    onModelClick = { modelMenuPage = 0; showModelMenu = true },
+                    onModelBounds = { modelBounds = it },
                 )
     }
 
@@ -688,9 +693,26 @@ fun ChatScreen(
                     }
                 }
                 if (showModelMenu) {
+                    val mb = modelBounds
+                    val boxb = inputBarBoxBounds
+                    val menuWidthPx = with(density) { 200.dp.toPx() }
+                    val itemHeightPx = with(density) { 48.dp.toPx() }
+                    val gapPx2 = with(density) { 8.dp.toPx() }
+                    val rows = when (modelMenuPage) {
+                        1 -> 1 + modelMenuItems.size.coerceAtMost(8)
+                        2 -> 4
+                        else -> 3
+                    }
                     Popup(
                         alignment = Alignment.TopStart,
-                        offset = androidx.compose.ui.unit.IntOffset(16, -300),
+                        offset = if (mb != null && boxb != null) {
+                            androidx.compose.ui.unit.IntOffset(
+                                (mb.center.x - boxb.left - menuWidthPx / 2f).toInt(),
+                                (mb.top - boxb.top - itemHeightPx * rows - gapPx2).toInt(),
+                            )
+                        } else {
+                            androidx.compose.ui.unit.IntOffset(16, -300)
+                        },
                         onDismissRequest = { showModelMenu = false },
                         properties = androidx.compose.ui.window.PopupProperties(focusable = true),
                     ) {
@@ -701,40 +723,84 @@ fun ChatScreen(
                             shadowElevation = 8.dp,
                         ) {
                             Column {
-                                val efforts = listOf("low" to "低", "medium" to "中", "high" to "高")
-                                efforts.forEachIndexed { index, item ->
-                                    if (index > 0) SessionMenuDivider()
-                                    SessionMenuItem("思考强度：" + item.second, R.drawable.ic_enhance_outline_20) {
-                                        dshEffort = item.first
-                                        dshEffortLabel = item.second
-                                        dshModelLabel = (dshModelId ?: "模型") + " · " + item.second
-                                        showModelMenu = false
-                                        val session = dshCurrent
-                                        val provider = dshModelProvider
-                                        val model = dshModelId
-                                        if (session != null && provider != null && model != null) {
-                                            dshScope.launch {
-                                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                    dshRepoLocal.selectModel(context, session.id, provider, model, item.first)
+                                when (modelMenuPage) {
+                                    0 -> {
+                                        DshMenuRow("模型", arrow = true) { modelMenuPage = 1 }
+                                        SessionMenuDivider()
+                                        DshMenuRow("推理等级", arrow = true) { modelMenuPage = 2 }
+                                        SessionMenuDivider()
+                                        Row(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                                .padding(start = 16.dp, end = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = "启用智能体协作",
+                                                style = DsText.body.copy(fontSize = 15.sp),
+                                                color = colors.textPrimary,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Switch(
+                                                checked = dshAgentTeam,
+                                                onCheckedChange = { value ->
+                                                    dshAgentTeam = value
+                                                    val session = dshCurrent
+                                                    if (session != null) {
+                                                        dshScope.launch {
+                                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                dshRepoLocal.setAgentTeam(context, session.id, value)
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                    1 -> {
+                                        DshMenuRow("返回", arrow = false) { modelMenuPage = 0 }
+                                        SessionMenuDivider()
+                                        if (modelMenuItems.isEmpty()) {
+                                            DshMenuRow("暂无可用模型", arrow = false) {}
+                                        } else {
+                                            modelMenuItems.take(8).forEachIndexed { index, item ->
+                                                if (index > 0) SessionMenuDivider()
+                                                val (provider, modelId, name) = item
+                                                DshMenuRow(name, arrow = false) {
+                                                    dshModelProvider = provider
+                                                    dshModelId = modelId
+                                                    dshModelLabel = name.take(10)
+                                                    showModelMenu = false
+                                                    val session = dshCurrent
+                                                    if (session != null) {
+                                                        dshScope.launch {
+                                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                dshRepoLocal.selectModel(context, session.id, provider, modelId, dshEffort)
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                                if (modelMenuItems.isNotEmpty()) {
-                                    SessionMenuDivider()
-                                    modelMenuItems.take(8).forEach { (provider, modelId, name) ->
+                                    else -> {
+                                        DshMenuRow("返回", arrow = false) { modelMenuPage = 0 }
                                         SessionMenuDivider()
-                                        SessionMenuItem(name, R.drawable.ic_edit_outline_20) {
-                                            dshModelProvider = provider
-                                            dshModelId = modelId
-                                            dshModelLabel = name.take(10)
-                                            showModelMenu = false
-                                            val session = dshCurrent
-                                            if (session != null) {
-                                                dshScope.launch {
-                                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                        dshRepoLocal.selectModel(context, session.id, provider, modelId, dshEffort)
+                                        listOf("low" to "低", "medium" to "中", "high" to "高").forEachIndexed { index, item ->
+                                            if (index > 0) SessionMenuDivider()
+                                            DshMenuRow("推理等级：" + item.second, arrow = false) {
+                                                dshEffort = item.first
+                                                dshModelLabel = (dshModelId ?: "模型") + " · " + item.second
+                                                showModelMenu = false
+                                                val session = dshCurrent
+                                                val provider = dshModelProvider
+                                                val model = dshModelId
+                                                if (session != null && provider != null && model != null) {
+                                                    dshScope.launch {
+                                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                            dshRepoLocal.selectModel(context, session.id, provider, model, item.first)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -876,6 +942,29 @@ private val DSH_PERMISSION_ACTIONS = listOf(
     "工作区内修改" to R.drawable.ic_edit_outline_20,
     "完全权限" to R.drawable.ic_share_outline_20,
 )
+
+@Composable
+private fun DshMenuRow(label: String, arrow: Boolean, onClick: () -> Unit) {
+    val colors = DsTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clickable(onClick = onClick)
+            .padding(start = 16.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = DsText.body.copy(fontSize = 15.sp),
+            color = colors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        if (arrow) {
+            Text("›", style = DsText.body.copy(fontSize = 18.sp), color = colors.textSecondary)
+        }
+    }
+}
 
 private val DSH_PERMISSIONS = listOf("仅可查看", "工作区内修改", "完全权限")
 

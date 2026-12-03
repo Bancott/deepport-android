@@ -99,12 +99,13 @@ fun DsInputBar(
     onSend: () -> Unit = {},
     onStop: () -> Unit = {},
     dshMode: Boolean = false,
-    modelLabel: String = "模型",
+    modelLabel: String = "模型与强度",
     permissionLabel: String = "工作区写入",
     onPermissionClick: () -> Unit = {},
     modelInitial: String = "默",
     onModelClick: () -> Unit = {},
     onPermissionBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    onModelBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
     val colors = DsTheme.colors
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -205,6 +206,7 @@ fun DsInputBar(
                 modelInitial = modelInitial,
                 onModelClick = onModelClick,
                 onPermissionBounds = onPermissionBounds,
+                onModelBounds = onModelBounds,
             )
         }
         }
@@ -519,6 +521,7 @@ private fun ActionRow(
     modelInitial: String,
     onModelClick: () -> Unit,
     onPermissionBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
+    onModelBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
     val colors = DsTheme.colors
     Row(
@@ -526,12 +529,16 @@ private fun ActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dshMode) {
-            DsAssistChip(
-                label = modelLabel,
-                selected = true,
-                onClick = onModelClick,
-                iconRes = R.raw.chip_think,
-            )
+            Box(Modifier.onGloballyPositioned { onModelBounds(it.boundsInWindow()) }) {
+                DsAssistChip(
+                    label = modelLabel,
+                    selected = true,
+                    onClick = onModelClick,
+                    iconRes = R.raw.chip_think,
+                    fixedWidth = 116.dp,
+                    marquee = true,
+                )
+            }
         } else {
             DsAssistChip(
                 label = "深度思考",
