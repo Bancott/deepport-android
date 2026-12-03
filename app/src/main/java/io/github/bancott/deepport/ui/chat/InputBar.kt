@@ -538,7 +538,7 @@ private fun ActionRow(
                     selected = true,
                     onClick = onModelClick,
                     iconRes = R.raw.chip_think,
-                    fixedWidth = 116.dp,
+                    fixedWidth = 100.dp,
                     marquee = true,
                 )
             }
@@ -569,7 +569,7 @@ private fun ActionRow(
                         )
                     },
                     danger = permissionLabel == "完全权限",
-                    fixedWidth = 116.dp,
+                    fixedWidth = 100.dp,
                     marquee = true,
                 )
             }
