@@ -30760,6 +30760,20 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (!alpha) throw new Error("not connected");
     return alpha.sessionCreate(workspaceId);
   }
+  async function workspaceRaw() {
+    if (!core) throw new Error("not connected");
+    const attempts = ["workspace/list", "workspaces/list", "workspaceCatalog/list"];
+    const errors = [];
+    for (const endpoint of attempts) {
+      try {
+        const res = await core.rpc("harness.remote.call", { endpoint, payload: { args: { _request: {} } } });
+        return { endpoint, result: res };
+      } catch (e) {
+        errors.push(endpoint + ": " + String(e && e.message || e));
+      }
+    }
+    throw new Error(errors.join(" | "));
+  }
   async function close() {
     try {
       if (alpha) await alpha.close(false);
@@ -30773,7 +30787,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     core = null;
     secure = null;
   }
-  window.DshRemoteBridge = { connect, rpc, close, sessionList, sessionHistory, sessionPrompt, sessionMessages, sessionPromptText, sessionFollow, sessionCreate, sessionModels, selectPermission, selectModel, agentPresets, selectPreset, cancel, setAgentTeam, sessionDetail, runCommand, permissionCatalog, workspaces, createSessionIn };
+  window.DshRemoteBridge = { connect, rpc, close, sessionList, sessionHistory, sessionPrompt, sessionMessages, sessionPromptText, sessionFollow, sessionCreate, sessionModels, selectPermission, selectModel, agentPresets, selectPreset, cancel, setAgentTeam, sessionDetail, runCommand, permissionCatalog, workspaces, createSessionIn, workspaceRaw };
 })();
 /*! Bundled license information:
 

@@ -275,4 +275,11 @@ object DshRepository {
             JSONObject(json).optString("sessionId")
         }
     }
+
+    suspend fun workspaceRaw(context: Context): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureConnected(context)
+            bridgeCall(context, "workspaceRaw").getOrThrow()
+        }
+    }
 }

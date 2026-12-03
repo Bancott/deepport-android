@@ -1197,6 +1197,7 @@ private val DSH_PRESET_LABELS = mapOf(
     "standard" to "标准模式",
     "ptc" to "PTC 模式",
     "minimal" to "极简模式",
+    "cordis" to "创造模式",
     "creative" to "创造模式",
     "plan" to "计划模式",
     "ask" to "问答模式",
