@@ -2,6 +2,8 @@ package io.github.bancott.deepport.data.dsh.remote
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -25,8 +27,14 @@ object DshRepository {
 
     @Volatile
     private var connected = false
+    private val connectLock = Mutex()
+    @Volatile
+    private var cache: List<Workspace>? = null
+    @Volatile
+    private var cacheAt = 0L
 
-    private fun ensureConnected(context: Context) {
+    private suspend fun ensureConnected(context: Context) {
+        connectLock.withLock {
         if (connected) return
         val auth = RemoteAuth(context)
         require(auth.accountToken.isNotBlank()) { "未设置账号 token，请先在设置里测试连接" }
@@ -41,10 +49,12 @@ object DshRepository {
         DshBridgeHost.init(context)
         DshBridgeHost.connect(identity, auth.accessToken, hosts.first()).getOrThrow()
         connected = true
+        }
     }
 
     suspend fun load(context: Context): Result<List<Workspace>> = withContext(Dispatchers.IO) {
         runCatching {
+            cache?.let { if (System.currentTimeMillis() - cacheAt < 60_000) return@runCatching it }
             ensureConnected(context)
             val listJson = DshBridgeHost.call("sessionList").getOrThrow()
             val items = runCatching { JSONArray(listJson) }.getOrNull() ?: return@runCatching emptyList()
@@ -77,6 +87,7 @@ object DshRepository {
                 .groupBy { it.cwd }
                 .map { (path, list) -> Workspace(path, list.sortedByDescending { it.updatedAt }) }
                 .sortedByDescending { w -> w.sessions.maxOfOrNull { it.updatedAt } ?: 0L }
+                .also { cache = it; cacheAt = System.currentTimeMillis() }
         }
     }
 
