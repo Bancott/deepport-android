@@ -292,17 +292,12 @@ private fun App(isDark: Boolean) {
         )
     }
     if (showDshLogin) {
-        io.github.bancott.deepport.ui.settings.DshLoginDialog(
-            onDismiss = { showDshLogin = false },
+        io.github.bancott.deepport.ui.settings.DshLoginScreen(
+            onBack = { showDshLogin = false },
             onToken = { token ->
                 io.github.bancott.deepport.data.dsh.remote.RemoteAuth(context).accountToken = token
                 showDshLogin = false
                 dshAutoStart = true
-                showDshTest = true
-            },
-            onManualInput = {
-                showDshLogin = false
-                dshAutoStart = false
                 showDshTest = true
             },
         )

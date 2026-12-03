@@ -3,14 +3,16 @@ package io.github.bancott.deepport.ui.settings
 import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,14 +22,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
+import io.github.bancott.deepport.R
+import io.github.bancott.deepport.ui.common.CircleIconButton
+import io.github.bancott.deepport.ui.common.SvgIcon
 import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
 import kotlinx.coroutines.delay
-
-private const val LOGIN_URL = "https://dsh.r2049.cn"
 
 private val JWT_SCAN_JS = """
 (function () {
@@ -49,20 +52,16 @@ private val JWT_SCAN_JS = """
 })()
 """
 
-/**
- * 打开 DSH 远程官方登录页，登录完成后自动从 WebView 存储里取回账号 token。
- * 取不到时可通过外部按钮改用手动 token。
- */
+/** 与「账号管理 / WebScreen」同一套外壳：顶部返回栏 + 网页内容，登录成功后自动取回 token。 */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun DshLoginDialog(
-    onDismiss: () -> Unit,
+fun DshLoginScreen(
+    onBack: () -> Unit,
     onToken: (String) -> Unit,
-    onManualInput: () -> Unit,
 ) {
     val colors = DsTheme.colors
     var webView by remember { mutableStateOf<WebView?>(null) }
-    var loading by remember { mutableStateOf(true) }
+    BackHandler(enabled = true) { onBack() }
 
     LaunchedEffect(webView) {
         while (true) {
@@ -77,11 +76,30 @@ fun DshLoginDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(10f),
+        color = colors.bg,
     ) {
-        Box(Modifier.fillMaxSize().padding(top = 24.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircleIconButton(contentDescription = "返回", onClick = onBack) {
+                    SvgIcon(R.drawable.ic_chevron_left_outline_20, tint = colors.textPrimary, size = 22.dp)
+                }
+                Text(
+                    text = "登录 DSH 远程",
+                    style = DsText.titleBar.copy(fontSize = 18.sp),
+                    color = colors.textPrimary,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
@@ -89,33 +107,12 @@ fun DshLoginDialog(
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.databaseEnabled = true
-                        settings.userAgentString = settings.userAgentString + " DeepPort"
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageFinished(view: WebView?, url: String?) {
-                                loading = false
-                            }
-                        }
-                        loadUrl("$LOGIN_URL/")
+                        webViewClient = WebViewClient()
+                        loadUrl("https://dsh.r2049.cn/")
                         webView = this
                     }
                 },
             )
-            if (loading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = colors.primary)
-                }
-            }
-            androidx.compose.foundation.layout.Row(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(androidx.compose.ui.graphics.Color(0xCC111111))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                TextButton(onClick = onDismiss) { Text("关闭") }
-                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                TextButton(onClick = onManualInput) { Text("手动输入 token") }
-            }
         }
     }
 }
