@@ -554,3 +554,21 @@ html, body.list-page {
   color: var(--fg2);
   margin-top: 2px;
 }
+
+
+/* DSH 动作栏 */
+.msg .actions.dsh { gap: 12px; align-items: center; }
+.msg .actions.dsh .usage { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.msg .actions.dsh .usage svg { width: 14px; height: 14px; }
+.msg .actions.dsh .time { margin-left: auto; font-size: 12px; opacity: .6; }
+
+/* 思考中图标轻微摆动 */
+@keyframes dshThinkWiggle {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(-8deg); }
+  75% { transform: rotate(8deg); }
+  100% { transform: rotate(0deg); }
+}
+.msg.streaming .reasoning-head .think svg,
+.msg .reasoning-head .think svg { transform-origin: center; }
+.msg.streaming .reasoning-head .think svg { animation: dshThinkWiggle 1.2s ease-in-out infinite; }

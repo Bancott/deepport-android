@@ -193,6 +193,7 @@ fun ChatScreen(
     var dshSending by remember { mutableStateOf(false) }
     var dshTurnStartAt by remember { mutableStateOf(0L) }
     var dshCompletedLabel by remember { mutableStateOf<String?>(null) }
+    var dshElapsedSec by remember { mutableStateOf(0f) }
     var dshWorkspacePath by remember { mutableStateOf<String?>(null) }
     var dshWorkspaceId by remember { mutableStateOf<String?>(null) }
     var dshError by remember { mutableStateOf<String?>(null) }
@@ -365,9 +366,38 @@ fun ChatScreen(
                 runCatching {
                     val payload = org.json.JSONObject(json).optJSONObject("data")?.optJSONObject("payload")
                     if (payload != null && payload.optString("sessionId") == sessionId) {
+                        android.util.Log.d("DSHDBG", "frame=" + payload.optString("type") + " ev=" + payload.optJSONObject("event")?.optString("type"))
                         if (payload.optString("type") == "session/event") {
                             val event = payload.optJSONObject("event")
                             val eventType = event?.optString("type").orEmpty()
+                            if (eventType == "assistant/message") {
+                                runCatching {
+                                    val msg = event?.optJSONObject("data")?.optJSONObject("message")
+                                    val content = msg?.optJSONArray("content")
+                                    var text = ""
+                                    var thinking = ""
+                                    if (content != null) {
+                                        for (i in 0 until content.length()) {
+                                            val block = content.optJSONObject(i) ?: continue
+                                            when (block.optString("type")) {
+                                                "text" -> text += block.optString("text")
+                                                "reasoning" -> thinking += block.optString("text")
+                                            }
+                                        }
+                                    }
+                                    if (text.isNotBlank()) {
+                                        val last = dshMessages.lastOrNull()
+                                        if (last?.role != "assistant" || last.text != text) {
+                                            dshMessages = dshMessages + io.github.bancott.deepport.data.dsh.remote.DshRepository.Message(
+                                                role = "assistant",
+                                                text = text,
+                                                thinking = thinking,
+                                                time = event?.optLong("time") ?: 0L,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             if (eventType == "assistant/chunk") {
                                 android.util.Log.d("DSHDBG", "chunk=" + event?.optJSONObject("data")?.optJSONObject("chunk"))
                                 val chunk = event?.optJSONObject("data")?.optJSONObject("chunk")
@@ -381,6 +411,7 @@ fun ChatScreen(
                                 dshThinking = ""
                                 val elapsed = ((System.currentTimeMillis() - dshTurnStartAt) / 1000).coerceAtLeast(1)
                                 dshCompletedLabel = "已完成，用时 " + elapsed + " 秒"
+                                dshSending = false
                                 dshRepoLocal.invalidate()
                                 io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.bumpRefresh()
                                 dshScope.launch {
@@ -462,7 +493,6 @@ fun ChatScreen(
             }
             dshRepoLocal.invalidate()
             io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.bumpRefresh()
-            dshSending = false
         }
     }
 
@@ -552,6 +582,18 @@ fun ChatScreen(
                     }
                 }
             }
+        }
+    }
+
+    LaunchedEffect(dshSending) {
+        if (dshSending) {
+            val start = System.currentTimeMillis()
+            while (true) {
+                dshElapsedSec = (System.currentTimeMillis() - start) / 1000f
+                kotlinx.coroutines.delay(200)
+            }
+        } else {
+            dshElapsedSec = 0f
         }
     }
 
@@ -759,6 +801,22 @@ fun ChatScreen(
                                     text = m.text,
                                     reasoning = m.thinking,
                                     status = MessageStatus.Completed,
+                                ),
+                            )
+                        }
+                        if (dshSending) {
+                            add(
+                                MessageUi(
+                                    id = "dsh-thinking",
+                                    role = ChatRole.Assistant,
+                                    text = "",
+                                    reasoning = " ",
+                                    status = MessageStatus.Reasoning,
+                                    reasoningLabel = String.format(
+                                        java.util.Locale.US,
+                                        "深度思考中，已用时 %.1f 秒",
+                                        dshElapsedSec,
+                                    ),
                                 ),
                             )
                         }
