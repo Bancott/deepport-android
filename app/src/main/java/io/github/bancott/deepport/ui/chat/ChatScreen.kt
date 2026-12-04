@@ -410,7 +410,8 @@ fun ChatScreen(
                                 dshStreaming = ""
                                 dshThinking = ""
                                 val elapsed = ((System.currentTimeMillis() - dshTurnStartAt) / 1000).coerceAtLeast(1)
-                                dshCompletedLabel = "已完成，用时 " + elapsed + " 秒"
+                                val sec2 = elapsed
+                                dshCompletedLabel = "已完成，用时 " + (if (sec2 >= 60) (sec2 / 60).toString() + "分" + (sec2 % 60).toString() + "秒" else sec2.toString() + "秒")
                                 dshSending = false
                                 dshRepoLocal.invalidate()
                                 io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.bumpRefresh()
@@ -812,11 +813,10 @@ fun ChatScreen(
                                     text = "",
                                     reasoning = " ",
                                     status = MessageStatus.Reasoning,
-                                    reasoningLabel = String.format(
-                                        java.util.Locale.US,
-                                        "深度思考中，已用时 %.1f 秒",
-                                        dshElapsedSec,
-                                    ),
+                                    reasoningLabel = "深度求索中，用时 " + run {
+                                        val sec = dshElapsedSec.toInt()
+                                        if (sec >= 60) (sec / 60).toString() + "分" + (sec % 60).toString() + "秒" else sec.toString() + "秒"
+                                    } + " ···",
                                 ),
                             )
                         }
