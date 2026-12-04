@@ -1206,13 +1206,21 @@ fun ChatScreen(
         usageTarget?.let { target ->
             // 上下文占用 = 本轮请求的输入总量（未命中 + 命中），不是历史累加
             val usedTokens = (target.usage?.prompt ?: 0) + (target.usage?.cacheHit ?: 0)
-            UsageSheet(
-                message = target,
-                contextWindowK = settings.contextWindowK,
-                model = settings.model,
-                contextTokens = usedTokens,
-                onDismiss = { usageTarget = null },
-            )
+            val usageDensity = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                    density = usageDensity.density,
+                    fontScale = minOf(usageDensity.fontScale, 1f),
+                ),
+            ) {
+                UsageSheet(
+                    message = target,
+                    contextWindowK = settings.contextWindowK,
+                    model = settings.model,
+                    contextTokens = usedTokens,
+                    onDismiss = { usageTarget = null },
+                )
+            }
         }
 
         sourcesSheet?.let { list ->
