@@ -80,6 +80,8 @@ data class MessageUi(
     val reasoningSeconds: Int = 0,
     /** DSH 专用：自定义思考块标题（如「思考中…」「已完成，用时 X 秒」）；空则用默认文案 */
     val reasoningLabel: String? = null,
+    /** DSH 消息时间（HH:mm） */
+    val timeLabel: String? = null,
     val reasoningExpanded: Boolean = false,
     /** 联网搜索来源数量，0 表示不显示来源 pill */
     val sourcesCount: Int = 0,

@@ -768,13 +768,15 @@ fun ChatScreen(
                                     status = MessageStatus.Streaming,
                                     reasoningExpanded = true,
                                     reasoningLabel = if (dshThinking.isNotBlank() && dshStreaming.isBlank()) "思考中…" else "分析中…",
+                                    timeLabel = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()),
                                 ),
                             )
                         }
                     }
                     WebChatList(
                         messages = dshUi,
-                        sessionTokens = 0,
+                        sessionTokens = dshCurrent?.tokens?.toInt() ?: 0,
+                        dshActions = true,
                         drawerProgress = drawerProgress,
                         drawerTravelPx = drawerTravelPx,
                         drawerOpen = drawerOpen,

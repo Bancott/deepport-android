@@ -83,6 +83,7 @@ fun WebChatList(
     /** 动作条点击：copy / speak / share / regenerate / branch-prev / branch-next */
     onMessageAction: (MessageUi, String) -> Unit = { _, _ -> },
     /** 用户气泡长按：坐标为网页 CSS px（相对消息区左上角） */
+    dshActions: Boolean = false,
     onUserMessageMenu: (MessageUi, Float, Float) -> Unit = { _, _, _ -> },
     /** 系统选择菜单里的「朗读」：从选区起点读到消息结尾（第二个参数是所属消息 id） */
     onSpeakSelection: (String, String?) -> Unit = { _, _ -> },

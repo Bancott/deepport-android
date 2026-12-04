@@ -24,7 +24,7 @@ object DshRepository {
         val failed: Boolean = false,
     )
     data class Workspace(val path: String, val sessions: List<Session>)
-    data class Message(val role: String, val text: String, val thinking: String)
+    data class Message(val role: String, val text: String, val thinking: String, val time: Long = 0L)
 
     @Volatile
     private var connected = false
@@ -129,6 +129,7 @@ object DshRepository {
                     role = o.optString("role"),
                     text = o.optString("text"),
                     thinking = o.optString("thinking"),
+                    time = o.optLong("time"),
                 )
             }
             out
@@ -204,6 +205,7 @@ object DshRepository {
                     role = o.optString("role"),
                     text = o.optString("text"),
                     thinking = o.optString("thinking"),
+                    time = o.optLong("time"),
                 )
             }
             out

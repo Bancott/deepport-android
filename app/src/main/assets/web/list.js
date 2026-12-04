@@ -108,8 +108,22 @@
     )
   }
 
+  function formatTokens(v) {
+    v = Number(v) || 0
+    if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M'
+    if (v >= 1000) return Math.round(v / 1000) + 'K'
+    return String(v)
+  }
+
   function actionsHtml(m, sessionTokens) {
     var parts = []
+    if (m.dshActions) {
+      parts.push('<span class="icon" data-action="copy">' + ICONS.copy + '</span>')
+      var tok = formatTokens(m.sessionTokens || sessionTokens || 0)
+      parts.push('<span class="usage" data-action="usage">' + ICONS.usage + '<span class="usage-text">用量 ' + tok + ' tok</span></span>')
+      if (m.timeLabel) parts.push('<span class="time">' + escapeHtml(m.timeLabel) + '</span>')
+      return '<div class="actions dsh">' + parts.join('') + '</div>'
+    }
     if (m.branchCount > 1) {
       parts.push(
         '<span class="branch">' +
