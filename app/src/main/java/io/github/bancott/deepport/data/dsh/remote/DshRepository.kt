@@ -207,6 +207,7 @@ object DshRepository {
                     text = o.optString("text"),
                     thinking = o.optString("thinking"),
                     time = o.optLong("time"),
+                    usageTokens = o.optInt("usageTokens"),
                 )
             }
             out
