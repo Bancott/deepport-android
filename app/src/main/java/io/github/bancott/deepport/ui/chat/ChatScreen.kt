@@ -259,6 +259,9 @@ fun ChatScreen(
             dshLoading = true
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 dshRepoLocal.follow(context, session.id).onSuccess { history ->
+                    android.util.Log.d("DSHDBG", "hist roles=" + history.joinToString(",") { it.role } + " texts=" + history.joinToString("|") { it.text.take(20) })
+                    val dbg = io.github.bancott.deepport.data.dsh.remote.DshBridgeHost.call("historyDebug")
+                    dbg.getOrNull()?.let { android.util.Log.d("DSHDBG", "hist raw=" + it.take(3000)) }
                     val localUsers = dshMessages.filter { it.role == "user" }
                     dshMessages = if (history.none { it.role == "user" } && localUsers.isNotEmpty()) {
                         localUsers + history
@@ -366,6 +369,7 @@ fun ChatScreen(
                             val event = payload.optJSONObject("event")
                             val eventType = event?.optString("type").orEmpty()
                             if (eventType == "assistant/chunk") {
+                                android.util.Log.d("DSHDBG", "chunk=" + event?.optJSONObject("data")?.optJSONObject("chunk"))
                                 val chunk = event?.optJSONObject("data")?.optJSONObject("chunk")
                                 when (chunk?.optString("type")) {
                                     "text-delta" -> dshStreaming += chunk.optString("text")

@@ -1,4 +1,4 @@
-﻿package io.github.bancott.deepport.ui.chat.web
+package io.github.bancott.deepport.ui.chat.web
 
 import android.annotation.SuppressLint
 import android.content.ClipData
@@ -187,6 +187,9 @@ fun WebChatList(
                     put("finishReason", m.finishReason ?: "")
                     put("errorHint", m.errorHint ?: "")
                     put("needsConfig", m.errorHint?.contains("API") == true)
+                    put("reasoningLabel", m.reasoningLabel ?: "")
+                    put("timeLabel", m.timeLabel ?: "")
+                    put("dshActions", dshActions)
                     put(
                         "attachments",
                         JSONArray().apply {

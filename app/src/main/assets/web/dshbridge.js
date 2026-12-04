@@ -30549,6 +30549,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   var alpha = null;
   var secure = null;
   var events = [];
+  var lastHistoryRaw = [];
   function emit(event) {
     events.push(event);
     if (events.length > 300) events.splice(0, 150);
@@ -30663,7 +30664,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function contentToMessages(ev) {
     const data2 = ev && ev.data;
     if (!data2) return [];
-    const msg = data2.message;
+    const msg = data2.message || data2;
     const role = msg && msg.role;
     if (role !== "user" && role !== "assistant") return [];
     const content = msg.content;
@@ -30683,6 +30684,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       }
     }
     if (!text.trim()) return [];
+    if (role === "user" && text.trim().startsWith("Time sampled while preparing turn")) return [];
     return [{ role, text: text.trim(), thinking: thinking.trim(), seq: ev.seq || 0, time: ev.time || 0 }];
   }
   async function sessionMessages(sessionId, maxMessages) {
@@ -30729,6 +30731,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   async function sessionFollow(sessionId, maxMessages) {
     if (!alpha) throw new Error("not connected");
     const page = await alpha.sessionHistory(sessionId, void 0, maxMessages || 300);
+    lastHistoryRaw = page.events.slice(0, 12).map((entry) => {
+      const ev = entry.event || {};
+      return { type: ev.type, dataKeys: ev.data ? Object.keys(ev.data) : [], preview: JSON.stringify(ev.data || {}).slice(0, 300) };
+    });
     const out = [];
     for (const entry of page.events) {
       const ev = entry.event;
@@ -30807,6 +30813,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (!alpha) throw new Error("not connected");
     return alpha.respondQuestion(frameRpcId, sessionId, JSON.parse(answerJson));
   }
+  async function historyDebug() {
+    return lastHistoryRaw;
+  }
   async function close() {
     try {
       if (alpha) await alpha.close(false);
@@ -30820,7 +30829,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     core = null;
     secure = null;
   }
-  window.DshRemoteBridge = { connect, rpc, close, sessionList, sessionHistory, sessionPrompt, sessionMessages, sessionPromptText, sessionFollow, sessionCreate, sessionModels, selectPermission, selectModel, agentPresets, selectPreset, cancel, setAgentTeam, sessionDetail, runCommand, permissionCatalog, workspaces, createSessionIn, workspaceRaw, workspaceEnsure, respondApproval, modelProviders, respondQuestion };
+  window.DshRemoteBridge = { connect, rpc, close, sessionList, sessionHistory, sessionPrompt, sessionMessages, sessionPromptText, sessionFollow, sessionCreate, sessionModels, selectPermission, selectModel, agentPresets, selectPreset, cancel, setAgentTeam, sessionDetail, runCommand, historyDebug, permissionCatalog, workspaces, createSessionIn, workspaceRaw, workspaceEnsure, respondApproval, modelProviders, respondQuestion };
 })();
 /*! Bundled license information:
 
