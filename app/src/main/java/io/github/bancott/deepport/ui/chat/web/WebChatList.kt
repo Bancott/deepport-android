@@ -190,6 +190,8 @@ fun WebChatList(
                     put("reasoningLabel", m.reasoningLabel ?: "")
                     put("timeLabel", m.timeLabel ?: "")
                     put("dshActions", dshActions)
+                    put("dshRunning", m.dshRunning)
+                    put("dshStep", m.dshStep ?: "")
                     put(
                         "attachments",
                         JSONArray().apply {

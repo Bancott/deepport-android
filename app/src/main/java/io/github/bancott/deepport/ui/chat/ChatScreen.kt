@@ -811,8 +811,10 @@ fun ChatScreen(
                                     id = "dsh-thinking",
                                     role = ChatRole.Assistant,
                                     text = "",
-                                    reasoning = " ",
+                                    reasoning = "",
                                     status = MessageStatus.Reasoning,
+                                    dshRunning = true,
+                                    dshStep = "正在分析请求",
                                     reasoningLabel = "深度求索中，用时 " + run {
                                         val sec = dshElapsedSec.toInt()
                                         if (sec >= 60) (sec / 60).toString() + "分" + (sec % 60).toString() + "秒" else sec.toString() + "秒"

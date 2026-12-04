@@ -115,6 +115,19 @@
     return String(v)
   }
 
+  function dshRunningHtml(m) {
+    var step = m.dshStep
+      ? '<div class="dsh-step">' + escapeHtml(m.dshStep) + '</div>'
+      : ''
+    return (
+      '<div class="dsh-run">' + step +
+      '<div class="dsh-running">' +
+      '<img class="dsh-whale" src="running-whale.png" alt="">' +
+      '<span class="dsh-run-label">' + escapeHtml(m.reasoningLabel || '深度求索中') + '</span>' +
+      '</div></div>'
+    )
+  }
+
   function actionsHtml(m, sessionTokens) {
     var parts = []
     if (m.dshActions) {
@@ -329,7 +342,7 @@
     }
     return (
       '<div class="msg assistant' + (streaming ? ' streaming' : '') + '" data-id="' + id + '">' +
-      reasoningHtml(m) +
+      (m.dshRunning ? dshRunningHtml(m) : reasoningHtml(m)) +
       '<div class="body">' + body + '</div>' +
       sources +
       hint +

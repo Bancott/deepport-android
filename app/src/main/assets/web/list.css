@@ -572,3 +572,10 @@ html, body.list-page {
 .msg.streaming .reasoning-head .think svg,
 .msg .reasoning-head .think svg { transform-origin: center; }
 .msg.streaming .reasoning-head .think svg { animation: dshThinkWiggle 1.2s ease-in-out infinite; }
+
+
+/* DSH 运行态块 */
+.dsh-run { margin: 6px 0; }
+.dsh-step { font-size: 13px; opacity: .75; margin-bottom: 6px; }
+.dsh-running { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--link); }
+.dsh-whale { width: 16px; height: 16px; display: block; }
