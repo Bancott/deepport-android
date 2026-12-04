@@ -132,7 +132,7 @@
     var parts = []
     if (m.dshActions) {
       parts.push('<span class="icon" data-action="copy">' + ICONS.copy + '</span>')
-      var tok = formatTokens(m.sessionTokens || sessionTokens || 0)
+      var tok = formatTokens(m.usageTokens || 0)
       parts.push('<span class="usage" data-action="usage">' + ICONS.usage + '<span class="usage-text">用量 ' + tok + ' tok</span></span>')
       if (m.timeLabel) parts.push('<span class="time">' + escapeHtml(m.timeLabel) + '</span>')
       return '<div class="actions dsh">' + parts.join('') + '</div>'

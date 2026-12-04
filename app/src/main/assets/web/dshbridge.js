@@ -30687,7 +30687,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const srcKind = data2.source && data2.source.kind || "";
     if (role === "user" && srcKind && srcKind !== "user") return [];
     if (role === "user" && text.trim().startsWith("Time sampled while preparing turn")) return [];
-    return [{ role, text: text.trim(), thinking: thinking.trim(), seq: ev.seq || 0, time: ev.time || 0 }];
+    const u = data2.usage || {};
+    const usageTokens = Number(u.totalTokens || u.total || Number(u.promptTokens || u.prompt || 0) + Number(u.completionTokens || u.completion || 0) + Number(u.cacheHitTokens || 0)) || 0;
+    const time3 = ev.time || data2.time || data2.message && data2.message.time || 0;
+    return [{ role, text: text.trim(), thinking: thinking.trim(), seq: ev.seq || 0, time: time3, usageTokens }];
   }
   async function sessionMessages(sessionId, maxMessages) {
     if (!alpha) throw new Error("not connected");

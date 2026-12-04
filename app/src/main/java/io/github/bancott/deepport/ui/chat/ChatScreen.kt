@@ -194,6 +194,7 @@ fun ChatScreen(
     var dshTurnStartAt by remember { mutableStateOf(0L) }
     var dshCompletedLabel by remember { mutableStateOf<String?>(null) }
     var dshElapsedSec by remember { mutableStateOf(0f) }
+    var dshStepLabel by remember { mutableStateOf<String?>(null) }
     var dshWorkspacePath by remember { mutableStateOf<String?>(null) }
     var dshWorkspaceId by remember { mutableStateOf<String?>(null) }
     var dshError by remember { mutableStateOf<String?>(null) }
@@ -370,6 +371,23 @@ fun ChatScreen(
                         if (payload.optString("type") == "session/event") {
                             val event = payload.optJSONObject("event")
                             val eventType = event?.optString("type").orEmpty()
+                            when (eventType) {
+                                "step/start" -> dshStepLabel = "正在分析请求"
+                                "tool/call" -> {
+                                    val name = event?.optJSONObject("data")?.optString("name").orEmpty()
+                                    dshStepLabel = when {
+                                        name.contains("command") || name.contains("bash") || name.contains("shell") -> "正在运行命令"
+                                        name.contains("read") -> "正在读取文件"
+                                        name.contains("write") || name.contains("edit") -> "正在写入文件"
+                                        name.contains("search") -> "正在搜索代码"
+                                        name.contains("web") -> "正在搜索网页"
+                                        name.contains("agent") || name.contains("task") -> "正在协调子智能体"
+                                        name.isBlank() -> "正在调用工具"
+                                        else -> "正在调用工具"
+                                    }
+                                }
+                                "turn/end" -> dshStepLabel = null
+                            }
                             if (eventType == "assistant/message") {
                                 runCatching {
                                     val msg = event?.optJSONObject("data")?.optJSONObject("message")
@@ -814,7 +832,7 @@ fun ChatScreen(
                                     reasoning = "",
                                     status = MessageStatus.Reasoning,
                                     dshRunning = true,
-                                    dshStep = "正在分析请求",
+                                    dshStep = dshStepLabel,
                                     reasoningLabel = "深度求索中，用时 " + run {
                                         val sec = dshElapsedSec.toInt()
                                         if (sec >= 60) (sec / 60).toString() + "分" + (sec % 60).toString() + "秒" else sec.toString() + "秒"

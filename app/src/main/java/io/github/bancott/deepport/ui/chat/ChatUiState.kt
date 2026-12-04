@@ -85,6 +85,7 @@ data class MessageUi(
     /** DSH 运行态块 */
     val dshRunning: Boolean = false,
     val dshStep: String? = null,
+    val usageTokens: Int = 0,
     val reasoningExpanded: Boolean = false,
     /** 联网搜索来源数量，0 表示不显示来源 pill */
     val sourcesCount: Int = 0,

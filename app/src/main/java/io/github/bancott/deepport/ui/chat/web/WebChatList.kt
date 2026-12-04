@@ -192,6 +192,7 @@ fun WebChatList(
                     put("dshActions", dshActions)
                     put("dshRunning", m.dshRunning)
                     put("dshStep", m.dshStep ?: "")
+                    put("usageTokens", m.usageTokens)
                     put(
                         "attachments",
                         JSONArray().apply {
