@@ -681,7 +681,7 @@ fun ChatScreen(
                             onStopSpeaking()
                         } else {
                             onToggleSpeechOutput()
-                            toastText = if (speechOn) "已关闭自动阅读" else "已开启自动阅读"
+                            toastText = if (speechOn) "已关闭自动朗读" else "已开启自动朗读"
                         }
                     },
                 ) {
