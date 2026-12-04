@@ -191,6 +191,8 @@ fun ChatScreen(
     var dshStreaming by remember { mutableStateOf("") }
     var dshThinking by remember { mutableStateOf("") }
     var dshSending by remember { mutableStateOf(false) }
+    var dshTurnStartAt by remember { mutableStateOf(0L) }
+    var dshCompletedLabel by remember { mutableStateOf<String?>(null) }
     var dshWorkspacePath by remember { mutableStateOf<String?>(null) }
     var dshWorkspaceId by remember { mutableStateOf<String?>(null) }
     var dshError by remember { mutableStateOf<String?>(null) }
@@ -373,6 +375,8 @@ fun ChatScreen(
                             if (eventType == "turn/end") {
                                 dshStreaming = ""
                                 dshThinking = ""
+                                val elapsed = ((System.currentTimeMillis() - dshTurnStartAt) / 1000).coerceAtLeast(1)
+                                dshCompletedLabel = "已完成，用时 " + elapsed + " 秒"
                                 dshRepoLocal.invalidate()
                                 io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.bumpRefresh()
                                 dshScope.launch {
@@ -403,6 +407,8 @@ fun ChatScreen(
         val text = state.input.text.trim()
         if (text.isEmpty() || dshSending) return
         dshSending = true
+        dshTurnStartAt = System.currentTimeMillis()
+        dshCompletedLabel = null
         onTextChange("")
         dshMessages = dshMessages + io.github.bancott.deepport.data.dsh.remote.DshRepository.Message("user", text, "")
         dshScope.launch {
@@ -760,6 +766,8 @@ fun ChatScreen(
                                     text = dshStreaming,
                                     reasoning = dshThinking,
                                     status = MessageStatus.Streaming,
+                                    reasoningExpanded = true,
+                                    reasoningLabel = if (dshThinking.isNotBlank() && dshStreaming.isBlank()) "思考中…" else "分析中…",
                                 ),
                             )
                         }
