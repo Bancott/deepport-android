@@ -30689,7 +30689,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (role === "user" && text.trim().startsWith("Time sampled while preparing turn")) return [];
     const u = data2.usage || data2.message && data2.message.usage || {};
     const num = (x) => Number(x) || 0;
-    const usageTokens = num(u.totalTokens || u.total) || num(u.promptTokens || u.prompt || u.inputTokens || u.input) + num(u.completionTokens || u.completion || u.outputTokens || u.output) + num(u.cacheHitTokens || u.cacheHit || u.cachedTokens);
+    let usageTokens = num(u.totalTokens || u.total);
+    if (!usageTokens) {
+      for (const k in u) {
+        if (/(token|prompt|completion|input|output|cache)/i.test(k)) usageTokens += num(u[k]);
+      }
+    }
     let time3 = ev.time || data2.time || data2.message && data2.message.time || 0;
     if (typeof time3 === "string") time3 = Date.parse(time3) || 0;
     if (time3 > 0 && time3 < 1e12) time3 = time3 * 1e3;
