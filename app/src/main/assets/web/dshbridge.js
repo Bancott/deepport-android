@@ -30683,18 +30683,26 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         if (block.type === "reasoning" && block.text) thinking += block.text;
       }
     }
-    if (!text.trim()) return [];
+    if (Array.isArray(data2.stream)) {
+      let sText = "";
+      let sThinking = "";
+      for (const rec of data2.stream) {
+        if (!rec) continue;
+        if (rec.type === "reasoning-chunks" && Array.isArray(rec.members)) sThinking += rec.members.join("");
+        if (rec.type === "text-chunks" && Array.isArray(rec.members)) sText += rec.members.join("");
+        if (rec.block && rec.block.type === "reasoning" && rec.block.text) sThinking += rec.block.text;
+        if (rec.block && rec.block.type === "text" && rec.block.text) sText += rec.block.text;
+      }
+      if (sThinking.length > thinking.length) thinking = sThinking;
+      if (sText.length > text.length) text = sText;
+    }
     const srcKind = data2.source && data2.source.kind || "";
     if (role === "user" && srcKind && srcKind !== "user") return [];
     if (role === "user" && text.trim().startsWith("Time sampled while preparing turn")) return [];
-    const u = data2.usage || data2.message && data2.message.usage || {};
+    if (!text.trim() && !thinking.trim()) return [];
     const num = (x) => Number(x) || 0;
-    let usageTokens = num(u.totalTokens || u.total);
-    if (!usageTokens) {
-      for (const k in u) {
-        if (/(token|prompt|completion|input|output|cache)/i.test(k)) usageTokens += num(u[k]);
-      }
-    }
+    const u = data2.usage || data2.message && data2.message.usage || {};
+    const usageTokens = num(u.inputTokens) + num(u.cacheReadTokens) + num(u.cacheWriteTokens) + num(u.outputTokens);
     let time3 = ev.time || data2.time || data2.message && data2.message.time || 0;
     if (typeof time3 === "string") time3 = Date.parse(time3) || 0;
     if (time3 > 0 && time3 < 1e12) time3 = time3 * 1e3;
