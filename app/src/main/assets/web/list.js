@@ -86,9 +86,11 @@
   }
 
   function reasoningHtml(m) {
-    if (!m.reasoning && m.status !== 'reasoning') return ''
+    if (!m.reasoning && m.status !== 'reasoning' && !m.reasoningLabel) return ''
     var head =
-      m.status === 'reasoning'
+      m.reasoningLabel
+        ? m.reasoningLabel
+        : m.status === 'reasoning'
         ? L.thinking
         : m.status === 'aborted'
           ? L.stopped
