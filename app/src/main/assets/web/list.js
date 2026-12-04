@@ -134,7 +134,7 @@
       parts.push('<span class="icon" data-action="copy">' + ICONS.copy + '</span>')
       var tok = formatTokens(m.usageTokens || 0)
       parts.push('<span class="usage" data-action="usage">' + ICONS.usage + '<span class="usage-text">用量 ' + tok + ' tok</span></span>')
-      if (m.timeLabel) parts.push('<span class="time">' + escapeHtml(m.timeLabel) + '</span>')
+      if (m.timeLabel) parts.push('<span class="_1KfHza_timeEnd" style="margin-left:auto;font-size:12px;opacity:.6">' + escapeHtml(m.timeLabel) + '</span>')
       return '<div class="actions dsh">' + parts.join('') + '</div>'
     }
     if (m.branchCount > 1) {

@@ -559,8 +559,8 @@ html, body.list-page {
 /* DSH 动作栏 */
 .msg .actions.dsh { gap: 12px; align-items: center; }
 .msg .actions.dsh .usage { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
-.msg .actions.dsh .usage svg { width: 16px; height: 16px; }
-.msg .actions.dsh .icon svg { width: 16px; height: 16px; }
+.msg .actions.dsh .usage svg { width: 20px; height: 20px; }
+.msg .actions.dsh .icon svg { width: 20px; height: 20px; }
 .msg .actions.dsh .time { margin-left: auto; font-size: 12px; opacity: .6; }
 
 /* 思考中图标轻微摆动 */
