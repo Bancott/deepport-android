@@ -94,7 +94,9 @@
         ? L.thinking
         : m.status === 'aborted'
           ? L.stopped
-          : L.thoughtSeconds.replace('%d', String(m.reasoningSeconds || 1))
+          : m.dshActions && m.reasoning
+            ? '思考 · ' + String(m.reasoning).replace(/[*#>]/g, '').trim().split('\n')[0].slice(0, 24)
+            : L.thoughtSeconds.replace('%d', String(m.reasoningSeconds || 1))
     return (
       '<div class="reasoning">' +
       '<div class="reasoning-head ' + (m.reasoningExpanded ? 'open' : '') + '">' +
