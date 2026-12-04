@@ -293,7 +293,11 @@
     var streaming = m.status === 'streaming' || m.status === 'reasoning'
     var body = ''
     if (m.status === 'failed') {
-      body = '<div class="hint">' + escapeHtml(m.errorHint || L.networkRetry) + '</div>'
+      body = '<div class="hint">' + escapeHtml(m.errorHint || L.networkRetry) +
+        (m.needsConfig
+          ? '<br><button type="button" class="hint-action" data-action="settings" style="margin-top:8px;padding:6px 14px;border-radius:999px;border:1px solid rgba(140,140,140,.55);background:transparent;color:inherit;font-size:13px;">去设置</button>'
+          : '') +
+        '</div>'
     } else if (m.text) {
       body = window.DP ? DP.renderMarkdown(m.text) : escapeHtml(m.text)
     }

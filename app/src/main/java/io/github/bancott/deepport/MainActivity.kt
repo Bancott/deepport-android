@@ -772,6 +772,7 @@ private fun App(isDark: Boolean) {
                 },
                 onToggleSpeechOutput = { vm.toggleSpeechOutput() },
                 onToggleDsh = { dshMode = !dshMode },
+                onOpenModelSettings = { navPush(Screen.Model) },
                 dshMode = dshMode,
                 dshSelected = dshSession,
                 dshNewChatTick = dshNewChatTick,

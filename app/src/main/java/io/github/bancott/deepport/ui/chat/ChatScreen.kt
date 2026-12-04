@@ -100,6 +100,7 @@ fun ChatScreen(
     onNewChatClick: () -> Unit = {},
     onToggleSpeechOutput: () -> Unit = {},
     onToggleDsh: () -> Unit = {},
+    onOpenModelSettings: () -> Unit = {},
     dshMode: Boolean = false,
     dshSelected: io.github.bancott.deepport.data.dsh.remote.DshRepository.Session? = null,
     dshNewChatTick: Int = 0,
@@ -853,6 +854,7 @@ fun ChatScreen(
                                 // 回答下方的「N 个网页」：打开原生来源列表
                                 "sources" -> sourcesSheet = m.sources
                                 "usage" -> usageTarget = m
+                                "settings" -> onOpenModelSettings()
                             }
                         },
                         onUserMessageMenu = { m, x, y -> userMenu = m to Offset(x, y) },

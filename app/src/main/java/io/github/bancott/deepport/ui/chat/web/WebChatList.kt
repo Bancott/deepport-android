@@ -184,7 +184,8 @@ fun WebChatList(
                     put("branchIndex", m.branchIndex)
                     put("branchCount", m.branchCount)
                     put("finishReason", m.finishReason ?: "")
-                    put("errorHint", "")
+                    put("errorHint", m.errorHint ?: "")
+                    put("needsConfig", m.errorHint?.contains("API") == true)
                     put(
                         "attachments",
                         JSONArray().apply {
