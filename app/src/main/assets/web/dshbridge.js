@@ -30684,6 +30684,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       }
     }
     if (!text.trim()) return [];
+    const srcKind = data2.source && data2.source.kind || "";
+    if (role === "user" && srcKind && srcKind !== "user") return [];
     if (role === "user" && text.trim().startsWith("Time sampled while preparing turn")) return [];
     return [{ role, text: text.trim(), thinking: thinking.trim(), seq: ev.seq || 0, time: ev.time || 0 }];
   }
