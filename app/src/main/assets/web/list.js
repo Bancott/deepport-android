@@ -122,7 +122,7 @@
     return (
       '<div class="dsh-run">' + step +
       '<div class="dsh-running">' +
-      '<img class="dsh-whale" src="running-whale.png" alt="">' +
+      '<img class="dsh-whale" src="file:///android_asset/web/running-whale.png" alt="">' +
       '<span class="dsh-run-label">' + escapeHtml(m.reasoningLabel || '深度求索中') + '</span>' +
       '</div></div>'
     )
