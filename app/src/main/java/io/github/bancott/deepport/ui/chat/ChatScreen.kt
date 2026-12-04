@@ -256,7 +256,14 @@ fun ChatScreen(
         if (dshMode && session != null) {
             dshLoading = true
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                dshRepoLocal.follow(context, session.id).onSuccess { dshMessages = it }
+                dshRepoLocal.follow(context, session.id).onSuccess { history ->
+                    val localUsers = dshMessages.filter { it.role == "user" }
+                    dshMessages = if (history.none { it.role == "user" } && localUsers.isNotEmpty()) {
+                        localUsers + history
+                    } else {
+                        history
+                    }
+                }
                 dshRepoLocal.detail(context, session.id).onSuccess { raw ->
                     runCatching {
                         Regex("\"agentPreset\"\\s*:\\s*\"([a-z0-9-]+)\"").find(raw)?.groupValues?.getOrNull(1)?.let { id ->

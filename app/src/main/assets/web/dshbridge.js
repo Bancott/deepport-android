@@ -30666,13 +30666,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const msg = data2.message;
     const role = msg && msg.role;
     if (role !== "user" && role !== "assistant") return [];
-    const content = msg.content || [];
+    const content = msg.content;
     let text = "";
     let thinking = "";
-    for (const block of content) {
-      if (!block) continue;
-      if (block.type === "text" && block.text) text += block.text;
-      if (block.type === "reasoning" && block.text) thinking += block.text;
+    if (typeof content === "string") {
+      text = content;
+    } else if (Array.isArray(content)) {
+      for (const block of content) {
+        if (!block) continue;
+        if (typeof block === "string") {
+          text += block;
+          continue;
+        }
+        if (block.type === "text" && block.text) text += block.text;
+        if (block.type === "reasoning" && block.text) thinking += block.text;
+      }
     }
     if (!text.trim()) return [];
     return [{ role, text: text.trim(), thinking: thinking.trim(), seq: ev.seq || 0 }];
