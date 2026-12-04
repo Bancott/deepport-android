@@ -820,6 +820,13 @@ fun ChatScreen(
                                     text = m.text,
                                     reasoning = m.thinking,
                                     status = MessageStatus.Completed,
+                                    reasoningLabel = if (m.role != "user" && m.thinking.isNotBlank()) "已完成" else null,
+                                    usageTokens = m.usageTokens,
+                                    timeLabel = if (m.time > 0) {
+                                        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(m.time))
+                                    } else {
+                                        null
+                                    },
                                 ),
                             )
                         }
