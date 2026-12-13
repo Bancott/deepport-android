@@ -1503,25 +1503,24 @@ fun ChatScreen(
             // 免责声明：零高度 + 偏移绘制在输入栏下方的预留区里。
             // 不占布局 → 输入栏位置只由 reservedBottom 决定 → 键盘收起时零回弹。
             // 只有真正有消息时才显示免责声明；键盘/附件面板/录音时让位。
-            // 用和面板一致的高度动画，保证底部总高度单调变化，不会先掉下去再被顶上来。
-            AnimatedVisibility(
-                visible = hasMessages && !attachOpen && !voiceRecording && !imeOpen,
-                enter = expandVertically(
-                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                    expandFrom = Alignment.Top,
-                ),
-                exit = shrinkVertically(
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
-                    shrinkTowards = Alignment.Top,
-                ),
+            // 声明块始终占位：文字出现/消失只改透明度，不改变高度。
+            // 这样空对话、有消息、面板开关、键盘收放时输入栏高度都不变。
+            val disclaimerAlpha by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (hasMessages && !attachOpen && !voiceRecording && !imeOpen) 1f else 0f,
+                animationSpec = tween(160),
+                label = "disclaimerAlpha",
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(DisclaimerBlockHeight),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "回答由 AI 生成，仅供参考",
                     style = DsText.meta.copy(fontSize = 12.sp),
                     color = colors.textTertiary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 2.dp),
+                    modifier = Modifier.alpha(disclaimerAlpha),
                     textAlign = TextAlign.Center,
                 )
             }
