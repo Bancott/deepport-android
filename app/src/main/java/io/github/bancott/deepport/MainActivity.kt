@@ -1,4 +1,4 @@
-﻿package io.github.bancott.deepport
+package io.github.bancott.deepport
 
 import android.os.Build
 import android.os.Bundle
@@ -915,24 +915,46 @@ private fun App(isDark: Boolean) {
                         Toast.makeText(context, "这条回答还没有可朗读的正文", Toast.LENGTH_SHORT).show()
                     }
                 },
-                onShareMessage = { message ->
-                    val file = ShareCard.render(context, chat.title, message.text)
-                    val uri = file?.let {
-                        FileProvider.getUriForFile(
-                            context,
-                            "${context.packageName}.fileprovider",
-                            it,
-                        )
-                    }
-                    if (uri != null) {
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "image/png"
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                onShareMessage = { _ ->
+                    val items = chat.messages
+                        .filter {
+                            it.text.isNotBlank() &&
+                                it.status != io.github.bancott.deepport.ui.chat.MessageStatus.Streaming
                         }
-                        context.startActivity(Intent.createChooser(intent, "分享"))
+                        .map {
+                            io.github.bancott.deepport.ui.share.ShareMessage(
+                                fromUser = it.role == io.github.bancott.deepport.ui.chat.ChatRole.User,
+                                text = it.text,
+                            )
+                        }
+                    if (items.isEmpty()) {
+                        Toast.makeText(context, "这段对话还没有可分享的内容", Toast.LENGTH_SHORT).show()
                     } else {
-                        Toast.makeText(context, "这条回答还没有可分享的正文", Toast.LENGTH_SHORT).show()
+                        Thread {
+                            val files = ShareCard.render(context, chat.title, items)
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                if (files.isNullOrEmpty()) {
+                                    Toast.makeText(context, "生成分享图片失败", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    android.app.AlertDialog.Builder(context)
+                                        .setTitle("分享对话")
+                                        .setItems(arrayOf("分享", "保存到相册")) { _, which ->
+                                            if (which == 0) {
+                                                ShareCard.share(context, files)
+                                            } else {
+                                                val saved = ShareCard.saveToGallery(context, files)
+                                                Toast.makeText(
+                                                    context,
+                                                    if (saved > 0) "已保存 $saved 张到相册" else "保存失败，请检查存储权限",
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                        }
+                                        .setNegativeButton("取消", null)
+                                        .show()
+                                }
+                            }
+                        }.start()
                     }
                 },
             )
