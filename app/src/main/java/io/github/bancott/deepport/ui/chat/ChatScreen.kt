@@ -1503,16 +1503,24 @@ fun ChatScreen(
             // 免责声明：零高度 + 偏移绘制在输入栏下方的预留区里。
             // 不占布局 → 输入栏位置只由 reservedBottom 决定 → 键盘收起时零回弹。
             // 只有真正有消息时才显示免责声明；键盘/附件面板/录音时让位。
-            // 声明区：无消息时只是文字不可见，位置仍然占着（输入栏高度不降）。
-            // 键盘/附件面板/录音时整块让位（高度收 0），避免把按钮多垫高或让键盘上方多出空隙。
-            val disclaimerReserved = !attachOpen && !voiceRecording && !imeOpen
-            val disclaimerHeight by androidx.compose.animation.core.animateDpAsState(
-                targetValue = if (disclaimerReserved) DisclaimerBlockHeight else 0.dp,
-                animationSpec = tween(if (imeOpen) 120 else 200),
-                label = "disclaimerHeight",
+            // 声明区：静止时始终占 27dp（无消息只隐藏文字）；
+            // 键盘弹起时跟着 ime 连续收掉，不额外做动画，避免键盘收起最后 27dp 回弹；
+            // 附件面板/录音时用动画让位。
+            val disclaimerPx = with(density) { DisclaimerBlockHeight.toPx() }
+            val imeHideFraction = if (disclaimerPx <= 0f) {
+                1f
+            } else {
+                (imeBottomPx / disclaimerPx).coerceIn(0f, 1f)
+            }
+            val imeDrivenHeight = DisclaimerBlockHeight * (1f - imeHideFraction)
+            val panelDrivenHeight by androidx.compose.animation.core.animateDpAsState(
+                targetValue = if (attachOpen || voiceRecording) 0.dp else DisclaimerBlockHeight,
+                animationSpec = tween(200),
+                label = "disclaimerPanelHeight",
             )
+            val disclaimerHeight = minOf(imeDrivenHeight, panelDrivenHeight)
             val disclaimerAlpha by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (disclaimerReserved && hasMessages) 1f else 0f,
+                targetValue = if (!attachOpen && !voiceRecording && !imeOpen && hasMessages) 1f else 0f,
                 animationSpec = tween(160),
                 label = "disclaimerAlpha",
             )
