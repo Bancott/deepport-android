@@ -1503,17 +1503,23 @@ fun ChatScreen(
             // 免责声明：零高度 + 偏移绘制在输入栏下方的预留区里。
             // 不占布局 → 输入栏位置只由 reservedBottom 决定 → 键盘收起时零回弹。
             // 只有真正有消息时才显示免责声明；键盘/附件面板/录音时让位。
-            // 声明块始终占位：文字出现/消失只改透明度，不改变高度。
-            // 这样空对话、有消息、面板开关、键盘收放时输入栏高度都不变。
+            // 声明区：无消息时只是文字不可见，位置仍然占着（输入栏高度不降）。
+            // 键盘/附件面板/录音时整块让位（高度收 0），避免把按钮多垫高或让键盘上方多出空隙。
+            val disclaimerReserved = !attachOpen && !voiceRecording && !imeOpen
+            val disclaimerHeight by androidx.compose.animation.core.animateDpAsState(
+                targetValue = if (disclaimerReserved) DisclaimerBlockHeight else 0.dp,
+                animationSpec = tween(if (imeOpen) 120 else 200),
+                label = "disclaimerHeight",
+            )
             val disclaimerAlpha by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (hasMessages && !attachOpen && !voiceRecording && !imeOpen) 1f else 0f,
+                targetValue = if (disclaimerReserved && hasMessages) 1f else 0f,
                 animationSpec = tween(160),
                 label = "disclaimerAlpha",
             )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(DisclaimerBlockHeight),
+                    .height(disclaimerHeight),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
