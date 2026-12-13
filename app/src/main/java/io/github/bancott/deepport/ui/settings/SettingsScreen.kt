@@ -52,7 +52,7 @@ import io.github.bancott.deepport.ui.theme.DsTheme
 
 /**
  * 设置总览页。分组顺序与官方一致；
- * 「模型设置」「官方充值」是复刻版新增项，放在「账户」分组里。
+ * 「模型设置」是复刻版新增项，放在「账户」分组里。
  */
 @Composable
 fun SettingsScreen(
@@ -66,10 +66,11 @@ fun SettingsScreen(
     onAccount: () -> Unit = {},
     onData: () -> Unit = {},
     onModel: () -> Unit = {},
-    onRecharge: () -> Unit = {},
     onLanguage: () -> Unit = {},
     onAppearance: () -> Unit = {},
     onFontSize: () -> Unit = {},
+    fontLabel: String = "系统默认",
+    onFont: () -> Unit = {},
     onPersonalization: () -> Unit = {},
     onVoiceTone: () -> Unit = {},
     onAbout: () -> Unit = {},
@@ -165,7 +166,6 @@ fun SettingsScreen(
                 SettingsRow(R.drawable.ic_data_regular, "数据管理", onClick = onData)
                 // 这两项是复刻版新增：官方壳不接官方账号体系，但模型 Key 必须有地方配。
                 SettingsRow(R.drawable.ic_enhance_outline_20, "模型设置", value = modelLabel, onClick = onModel)
-                SettingsRow(R.drawable.ic_redirect_regular, "DeepSeek 官方充值", value = "官网", onClick = onRecharge)
             }
 
             SectionLabel("应用")
@@ -182,7 +182,7 @@ fun SettingsScreen(
                     value = themeLabel,
                     onClick = onAppearance,
                 )
-                SettingsRow(R.drawable.ic_size_regular, "字体大小", onClick = onFontSize)
+                SettingsRow(R.drawable.ic_size_regular, "字体", value = fontLabel, onClick = onFont)
                 SettingsRow(R.drawable.ic_wand, "个性化", onClick = onPersonalization)
             }
 
@@ -346,6 +346,9 @@ private fun SettingsRowShell(
             text = title,
             style = DsText.label.copy(fontSize = 16.sp),
             color = colors.textPrimary,
+            // 换字体后字形变宽时，标题不应该被挤成两行：单行 + 省略
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (value != null) {
@@ -353,6 +356,8 @@ private fun SettingsRowShell(
                 text = value,
                 style = DsText.label.copy(fontSize = 15.sp),
                 color = colors.textSecondary,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier.padding(end = 4.dp),
             )
         }

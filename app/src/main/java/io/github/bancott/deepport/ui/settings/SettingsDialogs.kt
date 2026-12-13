@@ -71,7 +71,7 @@ fun SingleChoiceDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         // Dialog 是独立窗口：再把主题显式提供一次，避免弹窗落回 Light 默认值。
-        DeepSeekTheme(darkTheme = darkTheme) {
+        DeepSeekTheme(darkTheme = darkTheme, inheritTextStyles = true) {
         val colors = DsTheme.colors
         Column(
             modifier = Modifier
@@ -125,6 +125,8 @@ fun SingleChoiceDialog(
                             text = label,
                             style = DsText.body.copy(fontSize = 17.sp),
                             color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
                 }

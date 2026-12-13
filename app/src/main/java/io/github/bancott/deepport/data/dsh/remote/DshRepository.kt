@@ -24,7 +24,19 @@ object DshRepository {
         val failed: Boolean = false,
     )
     data class Workspace(val path: String, val sessions: List<Session>)
-    data class Message(val role: String, val text: String, val thinking: String, val time: Long = 0L, val usageTokens: Int = 0)
+    data class Message(
+        val role: String,
+        val text: String,
+        val thinking: String,
+        val time: Long = 0L,
+        val usageTokens: Int = 0,
+        /** 稳定去重键 `turn:step`：同一 step 的重复投递必须替换，不能追加 */
+        val stepKey: String = "",
+        /** 轮次键 `turn:N`：同一轮的所有 step 要合并成一条消息、一个思考栏 */
+        val turnKey: String = "",
+        /** 原始 usage JSON（input/output/cacheRead/cacheWrite/reasoning），点用量卡片用 */
+        val usageJson: String = "",
+    )
 
     @Volatile
     private var connected = false
@@ -35,6 +47,113 @@ object DshRepository {
     private var cacheAt = 0L
 
     fun invalidate() { cache = null; cacheAt = 0L }
+
+    /**
+     * 把一轮内所有 step 的 usage 逐项相加。
+     *
+     * `assistant/message.data.usage` 是**该 step 单独**的消耗（不是整轮累计），
+     * DSH 的「本轮用量」= 整轮求和。之前取最后一条，所以数值远小于官方。
+     */
+    fun sumUsage(jsons: List<String>): String {
+        var input = 0
+        var output = 0
+        var cacheRead = 0
+        var cacheWrite = 0
+        for (j in jsons) {
+            if (j.isBlank()) continue
+            val u = runCatching { JSONObject(j) }.getOrNull() ?: continue
+            input += u.optInt("inputTokens", 0)
+            output += u.optInt("outputTokens", 0)
+            cacheRead += u.optInt("cacheReadTokens", 0)
+            cacheWrite += u.optInt("cacheWriteTokens", 0)
+        }
+        val total = input + output + cacheRead + cacheWrite
+        if (total <= 0) return ""
+        return JSONObject()
+            .put("inputTokens", input)
+            .put("outputTokens", output)
+            .put("cacheReadTokens", cacheRead)
+            .put("cacheWriteTokens", cacheWrite)
+            .put("totalTokens", total)
+            .toString()
+    }
+
+    /** 用量：兼容 camelCase / snake_case；totalTokens 缺失时必须把缓存读写算进去 */
+    fun parseUsage(u: JSONObject?): Int {
+        if (u == null) return 0
+        fun pick(vararg keys: String): Int {
+            for (k in keys) {
+                val v = u.optInt(k, 0)
+                if (v > 0) return v
+            }
+            return 0
+        }
+        val uncached = pick("inputTokens", "input_tokens", "input")
+        val cacheRead = pick("cacheReadTokens", "cache_read_tokens", "cacheRead")
+        val cacheWrite = pick("cacheWriteTokens", "cache_write_tokens", "cacheWrite")
+        val output = pick("outputTokens", "output_tokens", "output")
+        // 参考值：27,369,640 = 531,698(未缓存) + 26,773,248(缓存读) + 0(缓存写) + 64,694(输出)。
+        // 只算 input + output 会漏掉整段 cacheRead，总量会小一个量级。
+        return pick("totalTokens", "total_tokens", "total").takeIf { it > 0 }
+            ?: (uncached + cacheRead + cacheWrite + output)
+    }
+
+    /**
+     * 用量可能出现的位置（按优先级）：
+     * 1. `data.usage`（AssistantMessageEvent.usage）
+     * 2. `data.message.usage`
+     * 3. `data.stream` 里的 `{type:'usage', usage:{...}}` 或 `{type:'chunk', chunk:{type:'usage', usage}}`
+     */
+    fun extractUsage(data: JSONObject?): JSONObject? {
+        if (data == null) return null
+        data.optJSONObject("usage")?.let { if (it.length() > 0) return it }
+        data.optJSONObject("message")?.optJSONObject("usage")?.let { if (it.length() > 0) return it }
+        val stream = data.optJSONArray("stream") ?: return null
+        var last: JSONObject? = null
+        for (i in 0 until stream.length()) {
+            val rec = stream.optJSONObject(i) ?: continue
+            val u = when (rec.optString("type")) {
+                "chunk" -> rec.optJSONObject("chunk")?.optJSONObject("usage")
+                "usage" -> rec.optJSONObject("usage")
+                else -> null
+            }
+            if (u != null && u.length() > 0) last = u
+        }
+        return last
+    }
+
+    /**
+     * 把 `assistant/message.data.stream` 里的压缩记录展开成 (text, thinking)。
+     * 协议里没有 `assistant/chunk` 事件，流式内容全在这个数组里：
+     * - `{type:'chunk', chunk:{type:'text-delta'|'reasoning-delta', text}}`
+     * - `{type:'text-chunks'|'reasoning-chunks', texts:[...]}`
+     */
+    fun expandStream(stream: JSONArray?): Pair<String, String> {
+        if (stream == null) return "" to ""
+        val text = StringBuilder()
+        val thinking = StringBuilder()
+        for (i in 0 until stream.length()) {
+            val rec = stream.optJSONObject(i) ?: continue
+            when (rec.optString("type")) {
+                "chunk" -> {
+                    val c = rec.optJSONObject("chunk") ?: continue
+                    when (c.optString("type")) {
+                        "text-delta" -> text.append(c.optString("text"))
+                        "reasoning-delta" -> thinking.append(c.optString("text"))
+                    }
+                }
+                "text-chunks" -> {
+                    val arr = rec.optJSONArray("texts") ?: continue
+                    for (j in 0 until arr.length()) text.append(arr.optString(j))
+                }
+                "reasoning-chunks" -> {
+                    val arr = rec.optJSONArray("texts") ?: continue
+                    for (j in 0 until arr.length()) thinking.append(arr.optString(j))
+                }
+            }
+        }
+        return text.toString() to thinking.toString()
+    }
 
     private suspend fun ensureConnected(context: Context) {
         connectLock.withLock {
@@ -125,12 +244,22 @@ object DshRepository {
             val out = ArrayList<Message>()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
+                // 上下文注入 / 系统提示不是"人说的话"，不能进对话流，否则会被当成用户消息显示
+                val source = o.optJSONObject("source")
+                if (o.optString("role") == "user" && source != null) {
+                    val kind = source.optString("kind")
+                    if ((kind.isNotBlank() && kind != "human") || !source.optBoolean("human", true)) continue
+                }
+                // usage 原文要一并带回：用量卡片靠它展示分项，只留总数会导致卡片全 0
+                val usageObj = o.optJSONObject("usage")
                 out += Message(
                     role = o.optString("role"),
-                    text = o.optString("text"),
-                    thinking = o.optString("thinking"),
+                    text = o.optString("text").ifBlank { o.optString("content") },
+                    thinking = o.optString("thinking").ifBlank { o.optString("reasoning") },
                     time = o.optLong("time"),
-                    usageTokens = o.optInt("usageTokens"),
+                    usageTokens = o.optInt("usageTokens", 0).takeIf { it > 0 }
+                        ?: parseUsage(usageObj),
+                    usageJson = usageObj?.toString().orEmpty(),
                 )
             }
             out
@@ -200,14 +329,35 @@ object DshRepository {
             val json = bridgeCall(context, "sessionFollow", JSONArray().put(sessionId).put(80)).getOrThrow()
             val arr = JSONArray(json)
             val out = ArrayList<Message>()
+            // 一次性排查：看 follow 返回的扁平消息里 usage 到底在不在、什么形状
+            runCatching {
+                val a = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                    .firstOrNull { it.optString("role") == "assistant" }
+                android.util.Log.d(
+                    "DSHDBG",
+                    "follow keys=" + (a?.keys()?.asSequence()?.joinToString(",") ?: "none") +
+                        " usage=" + (a?.opt("usage")?.toString() ?: "null") +
+                        " raw=" + (a?.toString()?.take(500) ?: ""),
+                )
+            }
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
+                // 上下文注入 / 系统提示不是"人说的话"，不能进对话流，否则会被当成用户消息显示
+                val source = o.optJSONObject("source")
+                if (o.optString("role") == "user" && source != null) {
+                    val kind = source.optString("kind")
+                    if ((kind.isNotBlank() && kind != "human") || !source.optBoolean("human", true)) continue
+                }
+                // usage 原文要一并带回：用量卡片靠它展示分项，只留总数会导致卡片全 0
+                val usageObj = o.optJSONObject("usage")
                 out += Message(
                     role = o.optString("role"),
-                    text = o.optString("text"),
-                    thinking = o.optString("thinking"),
+                    text = o.optString("text").ifBlank { o.optString("content") },
+                    thinking = o.optString("thinking").ifBlank { o.optString("reasoning") },
                     time = o.optLong("time"),
-                    usageTokens = o.optInt("usageTokens"),
+                    usageTokens = o.optInt("usageTokens", 0).takeIf { it > 0 }
+                        ?: parseUsage(usageObj),
+                    usageJson = usageObj?.toString().orEmpty(),
                 )
             }
             out

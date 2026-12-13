@@ -73,6 +73,12 @@ import kotlin.math.abs
 @Composable
 fun WebChatList(
     messages: List<MessageUi>,
+    /** 网页内点开外链：交给宿主打开内置浏览器，避免顶掉会话页 */
+    onOpenLink: (String) -> Unit = {},
+    /** 已发出带附件的提问、模型还在读文件 */
+    pendingReading: Boolean = false,
+    /** 当前是否开启深度思考：决定「正在阅读」占思考位还是占正文首行 */
+    thinkingEnabled: Boolean = true,
     sessionTokens: Int,
     modifier: Modifier = Modifier,
     drawerProgress: MutableFloatState? = null,
@@ -95,6 +101,8 @@ fun WebChatList(
     generating: Boolean = false,
     /** 自增一次 = 滚回对话顶部（双击标题） */
     scrollToTopTick: Int = 0,
+    /** 会话标识：变化时整页重建并回到底部（新对话 → 历史、会话间切换） */
+    conversationKey: String = "",
 ) {
     val colors = DsTheme.colors
     val context = LocalContext.current.applicationContext
@@ -127,12 +135,15 @@ fun WebChatList(
         webHost.onAction = { m, action -> actionNow.value(m, action) }
         webHost.onUserMenu = { m, x, y -> menuNow.value(m, x, y) }
         webHost.onReady = { ChatWeb.markReady() }
+        webHost.onOpenLink = { onOpenLink(it) }
     }
 
     // 「设置 → 字体大小」在 Compose 里是往 LocalDensity.fontScale 里塞的，
     // 网页拿不到这个值，必须显式下发：整页字号都是 rem，改根字号就整页一起缩放。
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-    val themeJs = remember(colors, fontScale) {
+    val settings = remember(context) { io.github.bancott.deepport.data.SettingsStore.get(context) }
+    val fontPath = settings.fontPath
+    val themeJs = remember(colors, fontScale, fontPath) {
         val fg = hex(colors.textPrimary.toArgb())
         val fg2 = hex(colors.textSecondary.toArgb())
         val outline = hex(colors.outline.toArgb())
@@ -147,7 +158,8 @@ fun WebChatList(
         val inlineCode = if (dark) "#2C2C2E" else "#EBEEF2"
         // bg 也下发：来源胶囊的描边、站点图标之间的缝隙要用页面底色（官方 --dsw-alias-bg-base）
         val bg = hex(colors.bg.toArgb())
-        "window.setTheme({fs:$fontScale,bg:'$bg',fg:'$fg',fg2:'$fg2',outline:'$outline',link:'$link',codeBg:'$codeBg',bubble:'$bubble',surface2:'$surface2',codeBlock:'$codeBlock',codeBanner:'$codeBanner',inlineCode:'$inlineCode',dark:$dark})"
+        val fontUrl = if (fontPath.isBlank()) "" else attachmentImageUrl(context, fontPath)
+        "window.setTheme({fs:$fontScale,bg:'$bg',fg:'$fg',fg2:'$fg2',outline:'$outline',link:'$link',codeBg:'$codeBg',bubble:'$bubble',surface2:'$surface2',codeBlock:'$codeBlock',codeBanner:'$codeBanner',inlineCode:'$inlineCode',dark:$dark});window.setFont('$fontUrl')"
     }
 
     val localeJson = remember(appStrings.languageTag) { webLocaleJson(appStrings) }
@@ -182,12 +194,56 @@ fun WebChatList(
                             },
                         )
                     }
+                    // 思考链要素（搜索 / 浏览网页）：有就按时间线渲染，没有则走旧的纯文本样式
+                    if (m.steps.isNotEmpty()) {
+                        put(
+                            "steps",
+                            JSONArray().apply {
+                                m.steps.forEach { step ->
+                                    put(
+                                        JSONObject().apply {
+                                            put("type", step.type)
+                                            put("text", step.text)
+                                            put("count", step.count)
+                                            put("status", step.status)
+                                            if (step.queries.isNotEmpty()) {
+                                                put("queries", JSONArray().apply { step.queries.forEach { put(it) } })
+                                            }
+                                            if (step.items.isNotEmpty()) {
+                                                put(
+                                                    "items",
+                                                    JSONArray().apply {
+                                                        step.items.forEach { item ->
+                                                            put(
+                                                                JSONObject().apply {
+                                                                    put("title", item.title)
+                                                                    put("url", item.url)
+                                                                    put("siteIcon", item.siteIcon)
+                                                                },
+                                                            )
+                                                        }
+                                                    },
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
                     put("branchIndex", m.branchIndex)
                     put("branchCount", m.branchCount)
                     put("finishReason", m.finishReason ?: "")
                     put("errorHint", m.errorHint ?: "")
                     put("needsConfig", m.errorHint?.contains("API") == true)
-                    put("reasoningLabel", m.reasoningLabel ?: "")
+                    val isPending = pendingReading &&
+                        m.role == io.github.bancott.deepport.ui.chat.ChatRole.Assistant &&
+                        m.text.isEmpty() && m.reasoning.isEmpty()
+                    if (isPending && !thinkingEnabled) put("pendingLine", "正在阅读")
+                    put(
+                        "reasoningLabel",
+                        if (isPending && thinkingEnabled) "正在阅读" else (m.reasoningLabel ?: ""),
+                    )
                     put("timeLabel", m.timeLabel ?: "")
                     put("dshActions", dshActions)
                     put("dshRunning", m.dshRunning)
@@ -294,6 +350,14 @@ fun WebChatList(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    LaunchedEffect(webView, conversationKey) {
+        if (conversationKey.isNotBlank()) {
+            webView?.evaluateJavascript(
+                "window.resetConversation && window.resetConversation()",
+                null,
+            )
+        }
+    }
     LaunchedEffect(webView, scrollToTopTick) {
         if (scrollToTopTick > 0) {
             webView?.evaluateJavascript("window.scrollToTop && window.scrollToTop()", null)
@@ -596,6 +660,8 @@ private fun attachmentResponse(context: Context, path: String?): WebResourceResp
     val roots = listOf(
         File(context.filesDir, "attachments").canonicalFile,
         File(context.cacheDir, "attachments").canonicalFile,
+        // 自定义字体也走同一拦截器：网页用 @font-face 引用这条受控 URL
+        File(context.filesDir, "fonts").canonicalFile,
     )
     val file = path?.let { runCatching { File(it).canonicalFile }.getOrNull() }
     val allowed = file != null && roots.any { file.path.startsWith(it.path + File.separator) }
@@ -616,7 +682,13 @@ private fun attachmentResponse(context: Context, path: String?): WebResourceResp
     val mime = MimeTypeMap.getSingleton()
         .getMimeTypeFromExtension(file.extension.lowercase())
         ?: "application/octet-stream"
-    return WebResourceResponse(mime, null, FileInputStream(file))
+    // 网页是 file:// 源，@font-face 从 https://deepport.local 取字体属于跨源请求，
+    // 没有 CORS 头会被直接拦掉（表现为「设置了字体但消息没变」）。
+    val headers = mapOf(
+        "Access-Control-Allow-Origin" to "*",
+        "Cache-Control" to "no-cache",
+    )
+    return WebResourceResponse(mime, null, 200, "OK", headers, FileInputStream(file))
 }
 
 private fun webLocaleJson(strings: AppStrings): String {
@@ -671,6 +743,10 @@ internal class ChatWebHost {
 
     @Volatile
     var onReady: () -> Unit = {}
+
+    /** 网页内点开外链：由宿主决定用内置浏览器还是系统浏览器 */
+    @Volatile
+    var onOpenLink: ((String) -> Unit)? = null
 
     @Volatile
     var onAction: (MessageUi, String) -> Unit = { _, _ -> }
@@ -756,6 +832,23 @@ internal object ChatWeb {
             }
         }
         webViewClient = object : WebViewClient() {
+            // 外链一律交给内置浏览器：直接在聊天 WebView 里跳转会把对话页顶掉，
+            // 返回时 Activity 没有可回退的栈，表现就是"点网页→返回→退出应用"。
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?,
+            ): Boolean {
+                val url = request?.url?.toString().orEmpty()
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    val handler = ChatWeb.host.onOpenLink
+                    if (handler != null) {
+                        handler(url)
+                        return true
+                    }
+                }
+                return false
+            }
+
             override fun shouldInterceptRequest(
                 view: WebView?,
                 request: WebResourceRequest?,

@@ -59,7 +59,7 @@ fun RoleDefinitionDialog(
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     Dialog(onDismissRequest = onDismiss) {
-        DeepSeekTheme(darkTheme = darkTheme) {
+        DeepSeekTheme(darkTheme = darkTheme, inheritTextStyles = true) {
             val colors = DsTheme.colors
             Column(
                 modifier = Modifier
@@ -153,7 +153,7 @@ fun TemperatureDialog(
 ) {
     var draft by remember { mutableFloatStateOf(initial.coerceIn(0f, 2f)) }
     Dialog(onDismissRequest = onDismiss) {
-        DeepSeekTheme(darkTheme = darkTheme) {
+        DeepSeekTheme(darkTheme = darkTheme, inheritTextStyles = true) {
             val colors = DsTheme.colors
             Column(
                 modifier = Modifier

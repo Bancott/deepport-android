@@ -132,7 +132,12 @@ class MainActivity : ComponentActivity() {
                 AppStrings.load(context, store.language)
             }
             CompositionLocalProvider(LocalAppStrings provides appStrings) {
-                DeepSeekTheme(darkTheme = dark) {
+                DeepSeekTheme(
+                    darkTheme = dark,
+                    // 自定义字体全局生效：换字体时 remember 重建，整棵树跟着换
+                    fontFamily = io.github.bancott.deepport.ui.theme.DsFonts.custom(store.fontPath),
+                    boldText = store.fontBold,
+                ) {
                     val density = LocalDensity.current
                     val scale = if (store.fontScale > 0f) store.fontScale else density.fontScale
                     CompositionLocalProvider(
@@ -162,7 +167,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Chat, Search, Settings, Model, Data, Personalization, FontSize, Help, About }
+private enum class Screen { Chat, Search, Settings, Model, Data, Personalization, FontSize, Font, Help, About }
 
 /**
  * 导航栈的一层。抽屉展开状态记在这一层上：
@@ -257,15 +262,24 @@ private fun App(isDark: Boolean) {
         io.github.bancott.deepport.ui.chat.DshQuestionDialog(
             question = question,
             onAnswer = { json ->
+                // 先发应答再移除：网络慢时弹窗保持"提交中…"，不会点完就消失得莫名其妙
                 questionScope.launch {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         io.github.bancott.deepport.data.dsh.remote.DshRepository.respondQuestion(context, question.rpcId, question.sessionId, json)
                     }
+                    io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.removeQuestion(question.rpcId)
                 }
-                io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.removeQuestion(question.rpcId)
             },
             onDismiss = {
-                io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.removeQuestion(question.rpcId)
+                // 关闭等同跳过：否则 harness 会一直等这个提问
+                questionScope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        io.github.bancott.deepport.data.dsh.remote.DshRepository.respondQuestion(
+                            context, question.rpcId, question.sessionId, "{\"answers\":[]}",
+                        )
+                    }
+                    io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.removeQuestion(question.rpcId)
+                }
             },
         )
     }
@@ -341,6 +355,64 @@ private fun App(isDark: Boolean) {
     val pickFile = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let { importAttachment(it) } }
+    // 自定义字体：支持一次选多个，逐个拷进私有目录后追加到字体列表
+    val pickFont = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isNullOrEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val added = mutableListOf<String>()
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val dir = java.io.File(context.filesDir, "fonts").apply { mkdirs() }
+                    uris.forEachIndexed { i, uri ->
+                        val isOtf = context.contentResolver.getType(uri)?.contains("otf") == true
+                        val ext = if (isOtf) "otf" else "ttf"
+                        // 用原始文件名当显示名（列表里看到的是用户认得出的名字），
+                        // 重名时追加序号；取不到就退回 font_<时间戳>
+                        val display = runCatching {
+                            context.contentResolver.query(
+                                uri,
+                                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                                null, null, null,
+                            )?.use { c ->
+                                if (c.moveToFirst()) c.getString(0) else null
+                            }
+                        }.getOrNull()
+                        val base = display
+                            ?.substringBeforeLast('.')
+                            ?.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                            ?.take(40)
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "font_${System.currentTimeMillis()}_$i"
+                        var name = "$base.$ext"
+                        var n = 2
+                        while (java.io.File(dir, name).exists()) {
+                            name = "${base}_$n.$ext"
+                            n++
+                        }
+                        val dest = java.io.File(dir, name)
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            dest.outputStream().use { out -> input.copyTo(out) }
+                        }
+                        if (dest.length() in 1..(40L * 1024 * 1024)) {
+                            added += dest.absolutePath
+                        } else {
+                            dest.delete()
+                        }
+                    }
+                }
+            }.onFailure { e ->
+                Toast.makeText(context, "导入失败：${e.message}", Toast.LENGTH_SHORT).show()
+            }
+            if (added.isNotEmpty()) {
+                store.addFontPaths(added)
+                store.updateFontPath(added.first())
+            } else {
+                Toast.makeText(context, "没有可用的字体文件", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     // 按住说话：录音 → 转写 → 回填输入框
     val voice = rememberVoiceInput(
@@ -482,7 +554,7 @@ private fun App(isDark: Boolean) {
         if (drawerOpen) refreshDrawer()
     }
 
-    // WebView 页面（协议 / 帮助 / 官方充值）
+    // WebView 页面（协议 / 帮助）
     webTarget?.let { (url, title) ->
         Box(
             Modifier
@@ -591,6 +663,7 @@ private fun App(isDark: Boolean) {
                         }
                     }
                 },
+                onCleanupStorage = { vm.cleanupStorage() },
                 onDeleteAll = {
                     scope.launch {
                         withContext(Dispatchers.IO) { vm.deleteAllConversations() }
@@ -635,6 +708,29 @@ private fun App(isDark: Boolean) {
             },
         )
 
+        Screen.Font -> io.github.bancott.deepport.ui.settings.FontSettingsScreen(
+            fontPath = store.fontPath,
+            fontPaths = store.fontPaths,
+            fontBold = store.fontBold,
+            fontScale = store.fontScale,
+            onBack = { navBack() },
+            onPickFont = { pickFont.launch(arrayOf("*/*")) },
+            onSelectSystem = { store.updateFontPath("") },
+            onSelectBuiltin = {
+                // 内置宋体释放到私有目录：网页 @font-face 只能读文件
+                io.github.bancott.deepport.ui.theme.DsFonts.materializeBuiltin(context)
+                    ?.let { store.updateFontPath(it) }
+            },
+            onSelectFont = { store.updateFontPath(it) },
+            onDeleteFonts = { paths ->
+                // 先删文件再删记录，避免留下孤儿文件占空间
+                runCatching { paths.forEach { java.io.File(it).delete() } }
+                store.removeFontPaths(paths)
+            },
+            onBoldChange = { store.updateFontBold(it) },
+            onScaleChange = { store.updateFontScale(it) },
+        )
+
         Screen.Model -> ModelSettingsScreen(
             store = store,
             onBack = { navBack() },
@@ -642,6 +738,8 @@ private fun App(isDark: Boolean) {
 
         Screen.Settings -> SettingsScreen(
             modelLabel = store.model.ifBlank { "未配置" },
+            fontLabel = io.github.bancott.deepport.ui.theme.DsFonts.displayName(store.fontPath),
+            onFont = { navPush(Screen.Font) },
             accountLabel = store.userName.ifBlank {
                 if (store.userAvatar.isNotBlank()) "已登录" else "未登录"
             },
@@ -670,15 +768,6 @@ private fun App(isDark: Boolean) {
             onVoiceTone = { showVoiceTone = true },
             onAbout = { navPush(Screen.About) },
             onDshConnect = { showDshLogin = true },
-            // 充值要走「真浏览器」：支付 scheme 唤起、return_url 回跳、浏览器 Cookie 仓都只有
-            // Custom Tabs / 系统浏览器具备，内置 WebView 里付不出去（详见 WebScreen 顶部说明）。
-            onRecharge = {
-                openInBrowserTab(
-                    context = context,
-                    url = "https://platform.deepseek.com/top_up",
-                    toolbarColor = browserChromeColor,
-                )
-            },
             onAppearance = { showAppearance = true },
         )
 
@@ -758,6 +847,7 @@ private fun App(isDark: Boolean) {
         ) {
             ChatScreen(
                 state = chat,
+                onOpenLink = { url -> webTarget = url to "" },
                 drawerOpen = drawerOpen,
                 // 官方顶栏左键是「开/关侧边栏」：抽屉开着时同一按钮点一下收起
                 onMenuClick = { setDrawerOpen(!drawerOpen) },

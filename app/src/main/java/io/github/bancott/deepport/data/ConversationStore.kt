@@ -115,6 +115,14 @@ class ConversationStore(context: Context) {
                 }
             }
 
+            // 录音 / 拍照 / 分享卡片的临时文件一直没人清，只在系统空间告急时才被回收。
+            // 只删 1 天前的，避免误删正在转写的那份。
+            val expire = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+            appContext.cacheDir.listFiles()?.forEach { f ->
+                val temp = f.name.startsWith("voice_") || f.name.startsWith("camera_") || f.name == "share"
+                if (temp && f.lastModified() < expire) f.deleteRecursively()
+            }
+
             val webViewDir = File(appContext.dataDir, "app_webview")
             if (dirSize(webViewDir) > 40L * 1024 * 1024) {
                 listOf("Cache", "Code Cache", "GPUCache", "Service Worker").forEach {
@@ -310,6 +318,8 @@ class ConversationStore(context: Context) {
         attachmentsJson = if (attachments.isEmpty()) null else attachmentsToJson(attachments).toString(),
         sourcesJson = if (sources.isEmpty()) null else sourcesToJson(sources).toString(),
         errorHint = errorHint,
+        stepsJson = if (steps.isEmpty()) null else stepsToJson(steps).toString(),
+        usageOcrPages = usage?.ocrPages,
     )
 
     private fun MessageEntity.toUi(): MessageUi {
@@ -330,6 +340,7 @@ class ConversationStore(context: Context) {
                     cacheHit = usageCacheHit ?: 0,
                     completion = usageCompletion ?: 0,
                     reasoning = usageReasoning ?: 0,
+                    ocrPages = usageOcrPages ?: 0,
                 )
             },
             reasoningSeconds = reasoningSeconds,
@@ -340,6 +351,7 @@ class ConversationStore(context: Context) {
             finishReason = finishReason,
             parentId = parentId,
             attachments = attachments,
+            steps = parseSteps(stepsJson?.let { runCatching { JSONArray(it) }.getOrNull() }),
         )
     }
 
@@ -437,6 +449,114 @@ class ConversationStore(context: Context) {
     }
 
     /* ------------------------------ JSON 列 ------------------------------ */
+
+    private fun stepsToJson(list: List<io.github.bancott.deepport.ui.chat.ChatStep>): JSONArray {
+        val arr = JSONArray()
+        list.forEach { st ->
+            arr.put(
+                JSONObject().apply {
+                    put("type", st.type)
+                    put("text", st.text)
+                    put("count", st.count)
+                    put("status", st.status)
+                    if (st.queries.isNotEmpty()) {
+                        put("queries", JSONArray().apply { st.queries.forEach { put(it) } })
+                    }
+                    if (st.items.isNotEmpty()) {
+                        put(
+                            "items",
+                            JSONArray().apply {
+                                st.items.forEach { item ->
+                                    put(
+                                        JSONObject().apply {
+                                            put("title", item.title)
+                                            put("url", item.url)
+                                            put("siteIcon", item.siteIcon)
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
+                },
+            )
+        }
+        return arr
+    }
+
+    private fun parseSteps(arr: JSONArray?): List<io.github.bancott.deepport.ui.chat.ChatStep> {
+        if (arr == null) return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val items = o.optJSONArray("items")?.let { list ->
+                (0 until list.length()).mapNotNull { j ->
+                    val it = list.optJSONObject(j) ?: return@mapNotNull null
+                    val url = it.optString("url")
+                    if (url.isBlank()) return@mapNotNull null
+                    SourceItem(
+                        title = it.optString("title").ifBlank { url },
+                        url = url,
+                        snippet = "",
+                        siteIcon = it.optString("siteIcon"),
+                    )
+                }
+            } ?: emptyList()
+            val queries = o.optJSONArray("queries")?.let { q ->
+                (0 until q.length()).mapNotNull { q.optString(it).takeIf { s -> s.isNotBlank() } }
+            } ?: emptyList()
+            io.github.bancott.deepport.ui.chat.ChatStep(
+                type = o.optString("type"),
+                text = o.optString("text"),
+                count = o.optInt("count"),
+                queries = queries,
+                // 从库里读出来的步骤都已经是过去式：wip 一律落成 done，
+                // 否则重进会话会一直显示「正在搜索…」
+                status = "done",
+                items = items,
+            )
+        }.filterNot { it.type == "read_link" }
+            .let { mergeSteps(it) }
+    }
+
+    /**
+     * 历史数据归一：旧版本没有合并规则，会出现多条「搜索到 N 个网页」/「浏览 1 个页面」。
+     * 这里按官方 view.ts 的规则再合一次——搜索合并到首次出现位置，相邻浏览合并成一步。
+     */
+    private fun mergeSteps(list: List<io.github.bancott.deepport.ui.chat.ChatStep>):
+        List<io.github.bancott.deepport.ui.chat.ChatStep> {
+        val out = mutableListOf<io.github.bancott.deepport.ui.chat.ChatStep>()
+        var searchAt = -1
+        list.forEach { st ->
+            when (st.type) {
+                "search" -> {
+                    if (searchAt < 0) {
+                        searchAt = out.size
+                        out += st.copy(status = "done")
+                    } else {
+                        val prev = out[searchAt]
+                        val items = (prev.items + st.items).distinctBy { it.url }
+                        out[searchAt] = prev.copy(
+                            queries = (prev.queries + st.queries).distinct(),
+                            items = items,
+                            count = maxOf(prev.count, st.count, items.size),
+                            status = "done",
+                        )
+                    }
+                }
+                "open" -> {
+                    val last = out.lastOrNull()
+                    if (last != null && last.type == "open") {
+                        val items = (last.items + st.items).distinctBy { it.url }
+                        out[out.size - 1] = last.copy(items = items, count = items.size, status = "done")
+                    } else {
+                        out += st.copy(status = "done")
+                    }
+                }
+                else -> out += st
+            }
+        }
+        return out
+    }
 
     private fun attachmentsToJson(list: List<AttachmentUi>): JSONArray {
         val arr = JSONArray()

@@ -47,7 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
@@ -126,7 +128,16 @@ fun DsInputBar(
         tonalElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = DsDimen.InputHorizontalPadding),
+            .padding(horizontal = DsDimen.InputHorizontalPadding)
+            // 左右下三边阴影：elevation 阴影本身下沉，顶部几乎不出现。
+            // 深色底上黑色阴影更弱，需要更大的 elevation 与 alpha 才看得出层次。
+            .shadow(
+                elevation = if (colors.bg.luminance() < 0.5f) 20.dp else 12.dp,
+                shape = RoundedCornerShape(DsDimen.InputCornerRadius),
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = if (colors.bg.luminance() < 0.5f) 0.42f else 0.14f),
+                spotColor = Color.Black.copy(alpha = if (colors.bg.luminance() < 0.5f) 0.62f else 0.26f),
+            ),
         shape = RoundedCornerShape(DsDimen.InputCornerRadius),
         color = colors.surface1,
         border = BorderStroke(1.dp, colors.outline),

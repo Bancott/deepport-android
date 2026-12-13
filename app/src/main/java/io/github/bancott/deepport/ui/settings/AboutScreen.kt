@@ -160,7 +160,7 @@ MIT 许可证不涵盖 DeepSeek 的名称、商标、图标及官方资源，这
 @Composable
 private fun LicenseDialog(darkTheme: Boolean, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        DeepSeekTheme(darkTheme = darkTheme) {
+        DeepSeekTheme(darkTheme = darkTheme, inheritTextStyles = true) {
             val colors = DsTheme.colors
             Column(
                 modifier = Modifier

@@ -36,6 +36,63 @@ class SettingsStore private constructor(context: Context) {
     var fontScale by mutableStateOf(prefs.getFloat(KEY_FONT, 0f))
         private set
 
+    /**
+     * 自定义字体：本地字体文件的绝对路径（应用私有目录），空 = 系统默认。
+     * 换字体后整棵 Compose 树与 WebView 都会重建，不需要重启。
+     */
+    var fontPath by mutableStateOf(prefs.getString(KEY_FONT_PATH, "").orEmpty())
+        private set
+
+    fun updateFontPath(path: String) {
+        fontPath = path
+        prefs.edit().putString(KEY_FONT_PATH, path).apply()
+    }
+
+    /** 已导入的字体文件列表（私有目录绝对路径），按导入顺序保存 */
+    var fontPaths by mutableStateOf(loadFontPaths())
+        private set
+
+    private fun loadFontPaths(): List<String> {
+        val raw = prefs.getString(KEY_FONT_LIST, "").orEmpty()
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            val arr = org.json.JSONArray(raw)
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { p -> p.isNotBlank() } }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun persistFontPaths(list: List<String>) {
+        val arr = org.json.JSONArray()
+        list.forEach { arr.put(it) }
+        prefs.edit().putString(KEY_FONT_LIST, arr.toString()).apply()
+    }
+
+    fun addFontPaths(paths: List<String>) {
+        if (paths.isEmpty()) return
+        val merged = (fontPaths + paths).distinct()
+        fontPaths = merged
+        persistFontPaths(merged)
+    }
+
+    /** 批量删除：删到当前选中的那个时，回退到列表里的第一个，没有就回系统默认 */
+    fun removeFontPaths(paths: List<String>) {
+        if (paths.isEmpty()) return
+        val drop = paths.toSet()
+        val left = fontPaths.filterNot { it in drop }
+        fontPaths = left
+        persistFontPaths(left)
+        if (fontPath in drop) updateFontPath(left.firstOrNull().orEmpty())
+    }
+
+    /** 全局正文加粗（问候语不受影响，它固定用思源宋体 Bold） */
+    var fontBold by mutableStateOf(prefs.getBoolean(KEY_FONT_BOLD, false))
+        private set
+
+    fun updateFontBold(value: Boolean) {
+        fontBold = value
+        prefs.edit().putBoolean(KEY_FONT_BOLD, value).apply()
+    }
+
     /** 个性化：思考结束后是否自动折叠思考内容（官方默认开启） */
     var autoCollapseReasoning by mutableStateOf(prefs.getBoolean(KEY_AUTO_COLLAPSE, true))
         private set
@@ -195,6 +252,9 @@ class SettingsStore private constructor(context: Context) {
         private const val KEY_THEME = "theme_mode"
         private const val KEY_LANGUAGE = "language"
         private const val KEY_FONT = "font_scale"
+        private const val KEY_FONT_PATH = "custom_font_path"
+        private const val KEY_FONT_BOLD = "custom_font_bold"
+        private const val KEY_FONT_LIST = "custom_font_list"
         private const val KEY_AUTO_COLLAPSE = "auto_collapse_reasoning"
         private const val KEY_ROLE = "role_definition"
         private const val KEY_TEMPERATURE = "temperature"

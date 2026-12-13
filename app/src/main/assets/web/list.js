@@ -2,6 +2,7 @@
 (function () {
   var messages = []
   var stickToBottom = true
+  var pendingFullRender = false
   var generating = false
   var L = {
     lang: 'zh-CN',
@@ -44,6 +45,11 @@
   }
 
   var ICONS = {
+  search: '<svg viewBox="0 0 16 16" fill="none"><path d="M11.748 6.7028C11.748 3.90104 9.47653 1.62976 6.6748 1.62956C3.87291 1.62956 1.60156 3.90091 1.60156 6.7028C1.60176 9.50453 3.87304 11.776 6.6748 11.776C9.47641 11.7759 11.7479 9.50441 11.748 6.7028ZM13.0479 6.7028C13.0477 10.2224 10.1944 13.0757 6.6748 13.0759C3.15507 13.0759 0.300977 10.2225 0.300781 6.7028C0.300781 3.18294 3.15494 0.328781 6.6748 0.328781C10.1945 0.328977 13.0479 3.18307 13.0479 6.7028Z" fill="currentColor"/><path d="M15.6991 14.7513L14.7792 15.6712L11.3974 12.2894L12.3173 11.3694L15.6991 14.7513Z" fill="currentColor"/></svg>',
+  browse: '<svg viewBox="0 0 16 16" fill="none"><path d="M11.2426 4.80473V6.10551H4.75819V4.80473H11.2426Z" fill="currentColor"/><path d="M9.40858 7.84478V9.14557H4.75819V7.84478H9.40858Z" fill="currentColor"/><path d="M9.23438 0.546389C10.1941 0.546389 10.9683 0.544914 11.5859 0.611819C12.2161 0.680096 12.7634 0.825745 13.2393 1.17139C13.5172 1.3733 13.7619 1.61812 13.9639 1.896C14.3096 2.37183 14.4551 2.91922 14.5234 3.54932C14.5903 4.16686 14.5889 4.94133 14.5889 5.90088V10.0981C14.5889 11.0576 14.5903 11.8321 14.5234 12.4497C14.4552 13.0798 14.3094 13.6272 13.9639 14.103C13.7619 14.381 13.5172 14.6257 13.2393 14.8276C12.7633 15.1734 12.2163 15.3189 11.5859 15.3872C10.9683 15.4541 10.1942 15.4536 9.23438 15.4536H6.76563C5.80591 15.4536 5.03168 15.4541 4.41407 15.3872C3.78385 15.3189 3.23665 15.1734 2.76074 14.8276C2.48291 14.6257 2.23802 14.3809 2.03614 14.103C1.69066 13.6272 1.54483 13.0798 1.47657 12.4497C1.40973 11.8321 1.41114 11.0576 1.41114 10.0981V5.90088C1.41113 4.94132 1.40966 4.16686 1.47657 3.54932C1.54488 2.91921 1.69042 2.37184 2.03614 1.896C2.2381 1.61807 2.4828 1.37333 2.76074 1.17139C3.23665 0.825682 3.78386 0.680109 4.41407 0.611819C5.03168 0.544905 5.80591 0.546389 6.76563 0.546389H9.23438ZM6.76563 1.896C5.77586 1.896 5.0876 1.89738 4.55957 1.95459C4.0443 2.01043 3.76214 2.11349 3.55469 2.26416C3.39135 2.38284 3.24761 2.52662 3.12891 2.68994C2.97821 2.89736 2.8752 3.17967 2.81934 3.69483C2.76214 4.22279 2.76075 4.91131 2.76074 5.90088V10.0981C2.76074 11.0876 2.76221 11.7762 2.81934 12.3042C2.87516 12.8194 2.97829 13.1026 3.12891 13.3101C3.24754 13.4733 3.39147 13.6172 3.55469 13.7358C3.76213 13.8865 4.04438 13.9896 4.55957 14.0454C5.0876 14.1026 5.77586 14.103 6.76563 14.103H9.23438C10.2242 14.103 10.9124 14.1026 11.4404 14.0454C11.9556 13.9896 12.2379 13.8865 12.4453 13.7358C12.6086 13.6172 12.7525 13.4733 12.8711 13.3101C13.0217 13.1026 13.1248 12.8195 13.1807 12.3042C13.2378 11.7762 13.2393 11.0876 13.2393 10.0981V5.90088C13.2393 4.91131 13.2379 4.22279 13.1807 3.69483C13.1248 3.17969 13.0218 2.89736 12.8711 2.68994C12.7524 2.52667 12.6086 2.38281 12.4453 2.26416C12.2379 2.11355 11.9556 2.01041 11.4404 1.95459C10.9124 1.8974 10.2241 1.896 9.23438 1.896H6.76563Z" fill="currentColor"/></svg>',
+  searchWarn: '<svg viewBox="0 0 16 16" fill="none"><path d="M15.683 14.7514L14.763 15.6713L11.3812 12.2895L12.3011 11.3695L15.683 14.7514Z" fill="currentColor"/><path d="M9.26526 12.5172C8.46932 12.8746 7.58782 13.0757 6.65881 13.0758C5.72972 13.0758 4.84747 12.8756 4.05139 12.5181L4.70471 11.3853C5.30616 11.6366 5.96625 11.776 6.65881 11.776C7.3511 11.7759 8.01067 11.6365 8.61194 11.3853L9.26526 12.5172ZM1.62854 7.3531C1.80466 8.72851 2.53029 9.93116 3.57971 10.734L2.92542 11.8668C1.49134 10.8285 0.505229 9.20914 0.317017 7.3531H1.62854ZM12.9987 7.3531C12.8104 9.20937 11.8245 10.8285 10.3903 11.8668L9.73694 10.734C10.7865 9.93115 11.5129 8.72861 11.6891 7.3531H12.9987ZM10.3903 1.53767C11.8246 2.57611 12.8104 4.1959 12.9987 6.05232H11.6891C11.5129 4.6766 10.7869 3.47321 9.73694 2.67049L10.3903 1.53767ZM3.57971 2.67049C2.52998 3.4732 1.8047 4.67669 1.62854 6.05232H0.317017C0.505244 4.19613 1.49119 2.57614 2.92542 1.53767L3.57971 2.67049ZM6.65881 0.32869C7.58761 0.328776 8.46946 0.528969 9.26526 0.886307L8.61096 2.0201C8.00995 1.7692 7.35073 1.62955 6.65881 1.62947C5.96675 1.62947 5.30679 1.76821 4.70569 2.01912L4.05139 0.886307C4.84743 0.528886 5.72979 0.32869 6.65881 0.32869Z" fill="currentColor"/></svg>',
+  browseWarn: '<svg viewBox="0 0 16 16" fill="none"><path d="M1.3252 3.75391C1.3252 1.99831 2.74831 0.575195 4.50391 0.575195V1.9248C3.4939 1.9248 2.6748 2.7439 2.6748 3.75391V4.58789H1.3252V3.75391Z" fill="currentColor"/><path d="M1.3252 12.2461C1.3252 14.0017 2.74831 15.4248 4.50391 15.4248V14.0752C3.4939 14.0752 2.6748 13.2561 2.6748 12.2461V11.4121H1.3252V12.2461Z" fill="currentColor"/><path d="M14.6748 3.75391C14.6748 1.99831 13.2517 0.575195 11.4961 0.575195V1.9248C12.5061 1.9248 13.3252 2.7439 13.3252 3.75391V4.58789H14.6748V3.75391Z" fill="currentColor"/><path d="M14.6748 12.2461C14.6748 14.0017 13.2517 15.4248 11.4961 15.4248V14.0752C12.5061 14.0752 13.3252 13.2561 13.3252 12.2461V11.4121H14.6748V12.2461Z" fill="currentColor"/><path d="M9.78125 0.575195V1.9248H6.21875V0.575195H9.78125Z" fill="currentColor"/><path d="M9.78125 14.0752V15.4248H6.21875V14.0752H9.78125Z" fill="currentColor"/><path d="M13.3252 6.45602H14.6748V9.4111H13.3252V6.45602Z" fill="currentColor"/><path d="M1.3252 6.45602H2.6748L2.6748 9.4111H1.3252L1.3252 6.45602Z" fill="currentColor"/><path d="M11.2421 5.05475V6.35553H4.75769V5.05475H11.2421Z" fill="currentColor"/><path d="M9.40808 8.09479V9.39557H4.75769V8.09479H9.40808Z" fill="currentColor"/></svg>',
+  rightUp: '<svg class="pg-arrow" viewBox="0 0 8 16" fill="none"><path d="M6.54199 8.62824C6.54199 8.44193 6.54146 8.28829 6.53906 8.15851L1.11719 13.5814L0.728516 13.1927L0.339844 12.803L5.76172 7.38019C5.63201 7.3778 5.47812 7.37824 5.29199 7.37824H1.43555V6.27863H5.29199C5.65471 6.27863 5.97167 6.27814 6.22852 6.30597C6.49541 6.33493 6.76232 6.3998 7.00293 6.57452C7.13452 6.67013 7.25108 6.78571 7.34668 6.9173C7.52157 7.15808 7.5863 7.4256 7.61523 7.69269C7.64305 7.94948 7.64258 8.26562 7.64258 8.62824V12.4857H6.54199V8.62824Z" fill="currentColor"/></svg>',
   usage: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +'<path d="M16.3,5.62C16.301,6.12 16.01,6.613 15.457,7.046C14.904,7.48 14.109,7.84 13.151,8.091C12.193,8.341 11.107,8.473 10.001,8.473C8.895,8.473 7.808,8.341 6.85,8.091C5.892,7.841 5.096,7.48 4.543,7.047C3.99,6.613 3.698,6.121 3.698,5.62C3.698,5.119 3.99,4.627 4.543,4.193C5.096,3.759 5.892,3.399 6.85,3.148C7.808,2.898 8.895,2.766 10.001,2.766C11.107,2.766 12.193,2.898 13.151,3.149C14.109,3.399 14.904,3.759 15.457,4.193C16.01,4.627 16.301,5.119 16.3,5.62Z"/>' +'<path d="M3.7,5.594V13.974"/><path d="M16.3,5.594V13.974"/>' +'<path d="M3.7,9.805C3.7,10.636 4.364,11.432 5.545,12.02C6.727,12.607 8.329,12.937 10,12.937C11.671,12.937 13.274,12.607 14.455,12.02C15.636,11.432 16.3,10.636 16.3,9.805"/>' +'<path d="M3.7,13.974C3.7,14.838 4.364,15.668 5.545,16.279C6.727,16.89 8.329,17.234 10,17.234C11.671,17.234 13.274,16.89 14.455,16.279C15.636,15.668 16.3,14.838 16.3,13.974"/></svg>',
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3H6.5A2.5 2.5 0 0 0 4 5.5v6A2.5 2.5 0 0 0 6.5 14"/></svg>',
     // 朗读按钮两态：空闲 = 官方轮廓喇叭；朗读中换四根竖条（官方 ReadingBars 参数）。
@@ -85,8 +91,134 @@
     return Math.round(n / 1000) + 'k'
   }
 
+  /** 思考链要素：搜索 / 浏览网页（对齐官方 chat-demo 的时间线条目） */
+  /** 站点图标：优先用接口给的 site_icon，缺失时退回域名下的 favicon */
+  function siteIconOf(item) {
+    if (!item) return ''
+    if (item.siteIcon) return item.siteIcon
+    var url = item.url || ''
+    var host = ''
+    try { host = new URL(url).hostname } catch (e) { host = '' }
+    return host ? 'https://' + host + '/favicon.ico' : ''
+  }
+
+  function stepsHtml(m) {
+    if (!m.steps || !m.steps.length) return ''
+    var items = m.steps
+      .map(function (s, index) {
+        var last = index === m.steps.length - 1
+        var cls = 'tl-item' + (last ? ' last' : '')
+
+        // 思考片段：左侧圆点 + markdown
+        if (s.type === 'thinking') {
+          var body = s.text || ''
+          if (!body) return ''
+          return (
+            '<div class="' + cls + ' tl-think">' +
+            '<span class="tl-dot"><i class="' + (s.status === 'wip' ? '' : 'off') + '"></i></span>' +
+            '<div class="tl-md ds-markdown">' +
+            (window.DP ? DP.renderMarkdown(body) : escapeHtml(body)) +
+            '</div></div>'
+          )
+        }
+
+        var n = s.count || 0
+        var wip = s.status === 'wip'
+        var failed = s.status === 'failed'
+        var list = s.items || []
+        var queries = s.queries || []
+
+        // 搜索：进行中显示搜索词，完成后显示「搜索到 N 个网页」+ 站点图标
+        if (s.type === 'search') {
+          // 空搜索（无结果、无来源）通常是历史残留，不再占一行
+          if (!wip && !failed && n === 0 && !list.length) return ''
+          var label
+          if (wip) label = queries.length ? '正在搜索「' + queries[0] + '」' : '正在搜索…'
+          else if (failed) label = '搜索失败'
+          else if (n > 0) label = '搜索到 ' + n + ' 个网页'
+          else label = '未找到相关网页'
+          var thumbs = ''
+          var top = Math.min(3, list.length)
+          for (var i = 0; i < top; i++) {
+            var icon = siteIconOf(list[i])
+            thumbs +=
+              '<span class="src-logo">' + ICONS.link14 +
+              (icon ? '<img src="' + escapeHtml(icon) + '" alt="" onerror="this.remove()">' : '') +
+              '</span>'
+          }
+          var clickable = !wip && list.length > 0
+          return (
+            '<div class="' + cls + ' tl-line' + (wip ? ' wip' : '') + (clickable ? ' clickable' : '') + '"' +
+            (clickable ? ' data-action="sources" role="button"' : '') + '>' +
+            '<span class="tl-ico">' + (failed ? ICONS.searchWarn : ICONS.search) + '</span>' +
+            '<span class="tl-text">' + escapeHtml(label) + '</span>' +
+            (thumbs ? '<span class="tl-sites">' + thumbs + '</span>' : '') +
+            '</div>'
+          )
+        }
+
+        // 页内查找
+        if (s.type === 'find') {
+          var pat = queries[0] || ''
+          var flabel = wip ? '正在查找「' + pat + '」' : n > 0 ? '查找 ' + n + ' 处' : '未找到匹配'
+          return (
+            '<div class="' + cls + ' tl-line' + (wip ? ' wip' : '') + '">' +
+            '<span class="tl-ico">' + ICONS.search + '</span>' +
+            '<span class="tl-text">' + escapeHtml(flabel) + '</span></div>'
+          )
+        }
+
+        // 阅读链接：只在进行中显示（与官方一致）
+        if (s.type === 'read_link') {
+          if (!wip) return ''
+          return (
+            '<div class="' + cls + ' tl-line wip">' +
+            '<span class="tl-ico">' + ICONS.browse + '</span>' +
+            '<span class="tl-text">正在阅读链接…</span></div>'
+          )
+        }
+
+        // 浏览网页：合并后的「浏览 N 个页面」+ 页面列表
+        var allFailed = list.length > 0 && list.every(function (p) { return p.status === 'failed' })
+        var openLabel = wip
+          ? '正在浏览网页…'
+          : allFailed
+          ? '浏览网页失败'
+          : n > 0
+          ? '浏览 ' + n + ' 个页面'
+          : '浏览网页失败'
+        var pages = ''
+        if (list.length) {
+          pages =
+            '<ul class="tl-pages">' +
+            list
+              .slice(0, 5)
+              .map(function (page) {
+                return (
+                  '<li><a href="' + escapeHtml(page.url) + '" target="_blank" rel="noreferrer">' +
+                  escapeHtml(page.title || page.url) + '</a>' +
+                  ICONS.rightUp + '</li>'
+                )
+              })
+              .join('') +
+            '</ul>'
+        }
+        return (
+          '<div class="' + cls + ' tl-line tl-open' + (wip ? ' wip' : '') + '">' +
+          '<span class="tl-ico">' + (allFailed ? ICONS.browseWarn : ICONS.browse) + '</span>' +
+          '<div class="tl-open-body">' +
+          '<div class="tl-text">' + escapeHtml(openLabel) + '</div>' +
+          pages +
+          '</div></div>'
+        )
+      })
+      .join('')
+    return items ? '<div class="tl">' + items + '</div>' : ''
+  }
+
   function reasoningHtml(m) {
-    if (!m.reasoning && m.status !== 'reasoning' && !m.reasoningLabel) return ''
+    var hasSteps = !!(m.steps && m.steps.length)
+    if (!m.reasoning && !hasSteps && m.status !== 'reasoning' && !m.reasoningLabel) return ''
     var head =
       m.reasoningLabel
         ? m.reasoningLabel
@@ -105,9 +237,12 @@
       '<span class="chev">' + ICONS.chev14 + '</span>' +
       '</div>' +
       '<div class="reasoning-body ' + (m.reasoningExpanded ? 'show' : '') + '">' +
-      '<div class="content"><span class="dot"></span>' +
-      (window.DP ? DP.renderMarkdown(m.reasoning || '') : '') +
-      '</div></div>' +
+      (hasSteps
+        ? stepsHtml(m)
+        : '<div class="content"><span class="dot"></span>' +
+          (window.DP ? DP.renderMarkdown(m.reasoning || '') : '') +
+          '</div>') +
+      '</div>' +
       '</div>'
     )
   }
@@ -126,7 +261,7 @@
     return (
       '<div class="dsh-run">' + step +
       '<div class="dsh-running">' +
-      '<img class="dsh-whale" src="file:///android_asset/web/running-whale.png" alt="">' +
+      '<span class="dsh-whale" role="img" aria-hidden="true"></span>' +
       '<span class="dsh-run-label">' + escapeHtml(m.reasoningLabel || '深度求索中') + '</span>' +
       '</div></div>'
     )
@@ -332,6 +467,10 @@
     } else if (m.text) {
       body = window.DP ? DP.renderMarkdown(m.text) : escapeHtml(m.text)
     }
+    // 未开深度思考时，「正在阅读」占正文第一行（左对齐），读完后被正式内容替换
+    if (m.pendingLine) {
+      body = '<div class="pending-line">' + escapeHtml(m.pendingLine) + '</div>' + body
+    }
     var sources = sourcesHtml(m)
     var hint = ''
     if (m.status === 'completed' && m.finishReason === 'length') {
@@ -414,7 +553,7 @@
     if (!list) return
     var next = buildHtml()
     // 条数变少、或对应位置的消息 id 变了（切换会话）→ 整页重建；否则逐条比对
-    var rebuild = next.length < lastHtml.length
+    var rebuild = pendingFullRender || next.length < lastHtml.length
     if (!rebuild) {
       for (var i = 0; i < lastHtml.length; i++) {
         var el = list.children[i]
@@ -449,11 +588,17 @@
       preparePromptCards()
     }
     pendingToggleId = ''
+    if (rebuild) pendingFullRender = false
     if (stickToBottom && !suppressStickOnce) list.scrollTop = list.scrollHeight
     suppressStickOnce = false
     updateOverlays()
     // 增量替换会丢 class，重渲染后把朗读态补回去
     if (window.__readingId) window.setReadingMessage(window.__readingId)
+    if (stickToBottom) {
+      requestAnimationFrame(function () {
+        if (stickToBottom) list.scrollTop = list.scrollHeight
+      })
+    }
     if (window.AndroidHost && window.AndroidHost.onContentChanged) window.AndroidHost.onContentChanged()
   }
 
@@ -481,6 +626,32 @@
     s.setProperty('--thinkDot', theme.dark ? '#adb2b8' : '#a2a4a6')
     document.body.classList.toggle('dark', !!theme.dark)
     document.body.classList.toggle('light', !theme.dark)
+  }
+
+  /**
+   * 自定义字体：url 为空则恢复系统字体。
+   * 只换正文/标题/界面文字，代码块保持等宽（pre/code 里的 font-family 优先级更高）。
+   */
+  var customFontEl = null
+  window.setFont = function (url) {
+    if (!customFontEl) {
+      customFontEl = document.createElement('style')
+      customFontEl.id = 'ds-custom-font'
+      document.head.appendChild(customFontEl)
+    }
+    if (!url) {
+      customFontEl.textContent = ''
+      document.body.style.removeProperty('font-family')
+      return
+    }
+    customFontEl.textContent =
+      "@font-face{font-family:'DsCustom';src:url('" + url + "');font-display:swap}" +
+      // 用 !important 压过 style.css 里 body 的字体声明；代码块与公式单独保留等宽/数学字体
+      "html body,html body .ds-markdown,html body .ds-markdown *{font-family:'DsCustom',-apple-system,'Noto Sans CJK SC',sans-serif!important}" +
+      "html body code,html body pre,html body pre *,html body kbd{font-family:'Roboto Mono','SFMono-Regular',Consolas,monospace!important}" +
+      "html body .katex,html body .katex *{font-family:KaTeX_Main,'Times New Roman',serif!important}"
+    // 兜底：直接写行内样式，避免样式表被更高优先级规则盖住
+    document.body.style.fontFamily = "'DsCustom', -apple-system, 'Noto Sans CJK SC', sans-serif"
   }
 
   window.setSessionTokens = function (n) {
@@ -513,6 +684,23 @@
     var list = document.getElementById('list')
     list.scrollTop = list.scrollHeight
     stickToBottom = true
+  }
+
+  // 切换会话（新对话 → 历史 / 历史之间）：整页重建并回到底部，
+  // 不能沿用上一个会话的 scrollTop 和 stickToBottom 状态。
+  window.resetConversation = function (key) {
+    stickToBottom = true
+    pendingFullRender = true
+    render()
+    var list = document.getElementById('list')
+    if (!list) return
+    list.scrollTop = list.scrollHeight
+    requestAnimationFrame(function () {
+      list.scrollTop = list.scrollHeight
+    })
+    setTimeout(function () {
+      if (stickToBottom) list.scrollTop = list.scrollHeight
+    }, 120)
   }
 
 
@@ -767,6 +955,12 @@
       updateOverlays()
       flashScrollbar()
     })
+    // 图片/公式等异步撑高后，如果本来贴在底部，补一次贴底
+    list.addEventListener('load', function (e) {
+      if (e.target && e.target.tagName === 'IMG' && stickToBottom) {
+        list.scrollTop = list.scrollHeight
+      }
+    }, true)
     // 思考折叠：本地先切，再把状态同步给原生
     list.addEventListener('click', function (e) {
       var head = e.target.closest && e.target.closest('.reasoning-head')

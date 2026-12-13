@@ -51,11 +51,31 @@ private val DarkScheme = darkColorScheme(
 @Composable
 fun DeepSeekTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    /** 用户在「设置 → 字体」里选的字体；null 表示跟随系统 */
+    fontFamily: androidx.compose.ui.text.font.FontFamily? = null,
+    /** 全局正文加粗（问候语不受影响） */
+    boldText: Boolean = false,
+    /**
+     * 继承上层已经算好的字号/字体表。
+     * Dialog 是独立窗口，重提供主题时若继续用默认字体，就会丢掉用户的自定义字体，
+     * 所以弹窗里必须传 true。
+     */
+    inheritTextStyles: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val ds = if (darkTheme) DsDarkColors else DsLightColors
     val scheme = if (darkTheme) DarkScheme else LightScheme
-    CompositionLocalProvider(LocalDsColors provides ds) {
+    val styles = if (inheritTextStyles) {
+        LocalDsTextStyles.current
+    } else {
+        androidx.compose.runtime.remember(fontFamily, boldText) {
+            dsTextStyles(fontFamily ?: androidx.compose.ui.text.font.FontFamily.Default, boldText)
+        }
+    }
+    CompositionLocalProvider(
+        LocalDsColors provides ds,
+        LocalDsTextStyles provides styles,
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = DsTypography,

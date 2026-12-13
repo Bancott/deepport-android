@@ -64,6 +64,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 附件路径 → files API 的 file_id，避免同一文件重复上传 */
     private val uploadedFileIds = HashMap<String, String>()
+    /** 跨进程序列化：冷启动后历史附件不必重传 */
+    private val fileIdCache = io.github.bancott.deepport.data.FileIdCache(app)
 
     private val greetingOptions = listOf(
         "嗨！今天想聊些什么？",
@@ -595,7 +597,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun regenerate(message: MessageUi) {
         if (_state.value.isGenerating) return
         if (message.role != ChatRole.Assistant) return
-        val parentKey = message.parentId ?: return
+        // parentId 缺失（老数据）时退回当前分支里的上一条，避免点了没反应
+        val path = activePath()
+        val idx = path.indexOfFirst { it.id == message.id }
+        val parentKey = message.parentId
+            ?: path.getOrNull(idx - 1)?.id
+            ?: return
         if (nodes[parentKey] == null) return
 
         val assistantId = newId("a")
@@ -674,8 +681,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val current = _state.value
         if (current.isGenerating) return
         if (message.role != ChatRole.Assistant) return
-        val node = nodes[message.id] ?: return
+        // 老数据/分支切换后 nodes 里可能没有这条，退回当前分支查找
+        val node = nodes[message.id]
+            ?: activePath().firstOrNull { it.id == message.id }
+            ?: return
         if (node.text.isBlank()) return
+        nodes[message.id] = node
         nodes[message.id] = node.copy(
             status = MessageStatus.Connecting,
             errorHint = null,
@@ -684,7 +695,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(generation = GenerationState.Connecting, messages = activePath())
         }
-        startStream(message.id, message.parentId.orEmpty(), resume = node)
+        // parentId 缺失时退回当前分支上一条，避免静默失败
+        val path = activePath()
+        val idx = path.indexOfFirst { it.id == message.id }
+        val parentKey = message.parentId ?: path.getOrNull(idx - 1)?.id.orEmpty()
+        startStream(message.id, parentKey, resume = node)
     }
 
     /** 分支切换：±1 在同父节点的兄弟之间移动，到头即停 */
@@ -767,6 +782,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val files = message.attachments.mapNotNull { attachment ->
                 val path = attachment.path ?: return@mapNotNull null
                 val cached = uploadedFileIds[path]
+                    ?: fileIdCache.get(base, path)?.also { uploadedFileIds[path] = it }
                 val id = cached ?: run {
                     val fileId = repository.upload(
                         baseUrl = base,
@@ -778,6 +794,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         "「${attachment.displayName}」上传失败，请检查网络或换一个文件",
                     )
                     uploadedFileIds[path] = fileId
+                    fileIdCache.put(base, path, fileId)
                     fileId
                 }
                 ApiFile(id = id, isImage = attachment.isImage)
@@ -806,6 +823,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         var firstContentAt = 0L
         var usage: TokenUsage? = null
         var sources: List<SourceItem> = emptyList()
+        val stepAcc = mutableListOf<ChatStep>()
+        // tool_use_id → stepAcc 下标，用于把结果回填到对应步骤
+        val toolStepIndex = HashMap<String, Int>()
         var finishReason: String? = null
 
         fun flush(force: Boolean = false) {
@@ -823,6 +843,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 usage = usage,
                 sources = sources,
                 sourcesCount = sources.size,
+                steps = stepAcc.toList(),
             )
             _state.update { it.copy(messages = activePath()) }
         }
@@ -857,12 +878,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         }
                         reasoning.append(event.delta)
+                        // 思考按片段进时间线：中间插入搜索/浏览时自然分成多段
+                        val lastStep = stepAcc.lastOrNull()
+                        if (lastStep != null && lastStep.type == "thinking" && lastStep.status == "wip") {
+                            stepAcc[stepAcc.size - 1] = lastStep.copy(text = lastStep.text + event.delta)
+                        } else {
+                            stepAcc += ChatStep(type = "thinking", text = event.delta, status = "wip")
+                        }
                         flush()
                     }
 
                     is StreamEvent.Content -> {
                         if (firstContentAt == 0L) {
                             firstContentAt = System.currentTimeMillis()
+                            val openThinking = stepAcc.indexOfLast { it.type == "thinking" && it.status == "wip" }
+                            if (openThinking >= 0) {
+                                stepAcc[openThinking] = stepAcc[openThinking].copy(status = "done")
+                            }
                             nodes[assistantId]?.let {
                                 nodes[assistantId] = it.copy(
                                     status = MessageStatus.Streaming,
@@ -892,6 +924,96 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     }
 
+                    is StreamEvent.ToolStep -> {
+                        // 按官方 view.ts 的规则合并：相邻同 kind 的调用并入同一步骤
+                        if (event.status == null) {
+                            val openThinking = stepAcc.indexOfLast { it.type == "thinking" && it.status == "wip" }
+                            if (openThinking >= 0) {
+                                stepAcc[openThinking] = stepAcc[openThinking].copy(status = "done")
+                            }
+                            val lastStep = stepAcc.lastOrNull()
+                            when (event.kind) {
+                                "search" -> {
+                                    // 官方规则：普通搜索合并到「首次出现」的那一步，而不是每次新建
+                                    val existing = stepAcc.indexOfFirst { it.type == "search" }
+                                    if (existing >= 0) {
+                                        val st = stepAcc[existing]
+                                        stepAcc[existing] = st.copy(
+                                            queries = (st.queries + event.queries).distinct(),
+                                            status = "wip",
+                                        )
+                                        toolStepIndex[event.id] = existing
+                                    } else {
+                                        stepAcc += ChatStep(type = "search", queries = event.queries, status = "wip")
+                                        toolStepIndex[event.id] = stepAcc.size - 1
+                                    }
+                                }
+                                "open" -> {
+                                    val placeholder = SourceItem(
+                                        title = event.url,
+                                        url = event.url,
+                                        snippet = "",
+                                        siteIcon = "",
+                                    )
+                                    if (lastStep != null && lastStep.type == "open" && lastStep.status == "wip") {
+                                        stepAcc[stepAcc.size - 1] = lastStep.copy(
+                                            count = lastStep.count + 1,
+                                            items = lastStep.items + placeholder,
+                                        )
+                                    } else {
+                                        stepAcc += ChatStep(
+                                            type = "open",
+                                            count = 1,
+                                            items = listOf(placeholder),
+                                            status = "wip",
+                                        )
+                                    }
+                                    toolStepIndex[event.id] = stepAcc.size - 1
+                                }
+                                "find" -> {
+                                    stepAcc += ChatStep(type = "find", queries = listOf(event.pattern), status = "wip")
+                                    toolStepIndex[event.id] = stepAcc.size - 1
+                                }
+                                else -> {
+                                    stepAcc += ChatStep(type = "read_link", status = "wip")
+                                    toolStepIndex[event.id] = stepAcc.size - 1
+                                }
+                            }
+                        } else {
+                            val i = toolStepIndex[event.id]
+                                ?: stepAcc.indexOfFirst { it.type == event.kind && it.status == "wip" }
+                                ?: stepAcc.indexOfLast { it.type == event.kind }
+                            if (i >= 0) {
+                                val st = stepAcc[i]
+                                stepAcc[i] = when (st.type) {
+                                    "search" -> st.copy(
+                                        count = event.count,
+                                        items = event.items,
+                                        status = "done",
+                                    )
+                                    "open" -> {
+                                        // 用结果里的真实标题替换占位页
+                                        val pages = st.items.toMutableList()
+                                        val at = pages.indexOfLast { it.url == event.url }
+                                        val page = SourceItem(
+                                            title = event.title.ifBlank { event.url },
+                                            url = event.url,
+                                            snippet = "",
+                                            siteIcon = "",
+                                        )
+                                        if (at >= 0) pages[at] = page else if (event.url.isNotBlank()) pages += page
+                                        st.copy(items = pages, count = pages.size, status = "done")
+                                    }
+                                    else -> st.copy(status = "done")
+                                }
+                            }
+                        }
+                        nodes[assistantId]?.let {
+                            nodes[assistantId] = it.copy(steps = stepAcc.toList())
+                        }
+                        _state.update { it.copy(messages = activePath()) }
+                    }
+
                     is StreamEvent.Sources -> {
                         sources = event.items
                         nodes[assistantId]?.let {
@@ -915,7 +1037,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
 
-                    StreamEvent.Done -> Unit
+                    StreamEvent.Done -> {
+                        // 收尾：流结束时还挂在 wip 的步骤要落地，否则界面会一直显示「正在搜索…」
+                        var changed = false
+                        for (i in stepAcc.indices) {
+                            if (stepAcc[i].status == "wip") {
+                                stepAcc[i] = stepAcc[i].copy(status = "done")
+                                changed = true
+                            }
+                        }
+                        if (changed) {
+                            nodes[assistantId]?.let {
+                                nodes[assistantId] = it.copy(steps = stepAcc.toList())
+                            }
+                        }
+                    }
                 }
             }
             flush(force = true)
@@ -1012,6 +1148,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val map = LinkedHashMap<String, String>()
         list.forEach { map[it.parentId.orEmpty()] = it.id }
         return map
+    }
+
+    /** 手动触发存储维护：清无引用附件 + 临时缓存（数据管理页调用） */
+    fun cleanupStorage() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { store.maintainStorage() }
     }
 
     private fun persist() {

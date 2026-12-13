@@ -37,7 +37,7 @@ fun DshPickerPopup(
     anchor: Rect?,
     options: List<DshMenuOption>,
     selectedId: String? = null,
-    width: Dp = 220.dp,
+    width: Dp = 244.dp,
     gap: Dp = 8.dp,
     onSelect: (DshMenuOption) -> Unit,
 ) {

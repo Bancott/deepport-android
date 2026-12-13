@@ -27,6 +27,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -92,6 +98,8 @@ import io.github.bancott.deepport.ui.theme.DsTheme
 @Composable
 fun ChatScreen(
     state: ChatUiState,
+    /** 网页/消息里的外链：交给宿主用内置浏览器打开 */
+    onOpenLink: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     onMenuClick: () -> Unit = {},
     menuDescription: String = "打开会话列表",
@@ -156,7 +164,11 @@ fun ChatScreen(
     // 由输入栏自己把这 27dp 抵掉，保证栏底始终贴着键盘上沿 + 8dp。
     val density = LocalDensity.current
     val imeBottomPx = WindowInsets.ime.getBottom(density)
-    val disclaimerBlockPx = with(density) { DisclaimerBlockHeight.toPx() }
+    // 系统手势条（小白条）高度：没有键盘时必须让输入栏和免责声明整体上抬，
+    // 否则文字会贴在小白条上。键盘弹起时 ime 已包含这块区域，不重复加。
+    // 手势条高度：保持恒定。若它随键盘有无在 0/24dp 之间切换，
+    // 键盘收起那一帧输入栏会先落到低位、再被顶上来，看起来就是"跳一下"。
+    val navPad = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
     // 居中的轻提示（新对话重复点击 / 朗读开关）
     var toastText by remember { mutableStateOf<String?>(null) }
@@ -180,21 +192,38 @@ fun ChatScreen(
     var lastImePx by remember { mutableIntStateOf(0) }
     // 持续记录"最近一次非零的键盘高度"。键盘收起时 ime 会归零，
     // 但插值仍需要它当起点；不能在点加号那一刻去读——那时 clearFocus 已生效，很可能读到 0。
-    var lastNonZeroIme by remember { mutableIntStateOf(0) }
     var dshPermission by remember { mutableIntStateOf(1) }
     var dshWorkspace by remember { mutableStateOf("选择工作区") }
     var dshPreset by remember { mutableStateOf("标准模式") }
     var showPermissionMenu by remember { mutableStateOf(false) }
     var dshPlayKey by remember { mutableIntStateOf(0) }
     var dshCurrent by remember { mutableStateOf(dshSelected) }
-    var dshMessages by remember { mutableStateOf<List<io.github.bancott.deepport.data.dsh.remote.DshRepository.Message>>(emptyList()) }
-    var dshStreaming by remember { mutableStateOf("") }
-    var dshThinking by remember { mutableStateOf("") }
-    var dshSending by remember { mutableStateOf(false) }
+    // 进设置等页面会让 ChatScreen 离开组合、remember 全部丢失，返回时就会重新拉取 → 看起来像刷新。
+    // 用一份进程内快照把状态接回来：首帧内容一致时网页侧 render() 逐条比对无变化，DOM 与滚动都不动。
+    val dshCached = DshChatSnapshot.take(dshSelected?.id)
+    var dshMessages by remember {
+        mutableStateOf<List<io.github.bancott.deepport.data.dsh.remote.DshRepository.Message>>(
+            dshCached?.messages ?: emptyList(),
+        )
+    }
+    // 实时事件里的 usage 分项（bridge 重拉通常只带总数），按轮缓存，重拉后回填。
+    // 不缓存就会「总数对、分项全 0」——重拉把 data.usage 的明细冲掉了。
+    val dshUsageByTurn = remember {
+        androidx.compose.runtime.mutableStateMapOf<String, String>().apply {
+            dshCached?.usage?.let { putAll(it) }
+        }
+    }
+    var dshStreaming by remember { mutableStateOf(dshCached?.streaming.orEmpty()) }
+    var dshThinking by remember { mutableStateOf(dshCached?.thinking.orEmpty()) }
+    var dshSending by remember { mutableStateOf(dshCached?.sending ?: false) }
     var dshTurnStartAt by remember { mutableStateOf(0L) }
     var dshCompletedLabel by remember { mutableStateOf<String?>(null) }
     var dshElapsedSec by remember { mutableStateOf(0f) }
     var dshStepLabel by remember { mutableStateOf<String?>(null) }
+    // 本轮已发生的工具调用 / 命令：入库时并入思考区，保证过程性内容留在正确阶段
+    var dshProcess by remember { mutableStateOf<List<String>>(emptyList()) }
+    // 点「用量」图标时弹出的那条消息
+    var dshUsageTarget by remember { mutableStateOf<MessageUi?>(null) }
     var dshWorkspacePath by remember { mutableStateOf<String?>(null) }
     var dshWorkspaceId by remember { mutableStateOf<String?>(null) }
     var dshError by remember { mutableStateOf<String?>(null) }
@@ -225,9 +254,53 @@ fun ChatScreen(
     var permissionBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var inputBarBoxBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val dshRepo = io.github.bancott.deepport.data.dsh.remote.DshRepository
+    // 时间：今年只写「12月5日 02:46」，跨年补年份「2025年12月5日 02:46」
+    fun dshTimeLabel(ms: Long): String? {
+        if (ms <= 0) return null
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+        val thisYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        val pattern = if (cal.get(java.util.Calendar.YEAR) == thisYear) "M月d日 HH:mm" else "yyyy年M月d日 HH:mm"
+        return java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()).format(java.util.Date(ms))
+    }
+
+    // 用量缩写：1.2k / 3.4万 / 1.2M
+    fun fmtTokens(n: Int): String = when {
+        n >= 1_000_000 -> String.format(java.util.Locale.US, "%.1fM", n / 1_000_000f)
+        n >= 10_000 -> String.format(java.util.Locale.US, "%.1f万", n / 10_000f)
+        n >= 1_000 -> String.format(java.util.Locale.US, "%.1fk", n / 1_000f)
+        else -> n.toString()
+    }
+
+    // 重拉的历史可能不带 thinking / usage（bridge 字段缺失），按位置把已知值补回去，
+    // 否则 turn/end 一覆盖，折叠的思考栏和用量就都没了。
+    fun mergeHistory(
+        old: List<io.github.bancott.deepport.data.dsh.remote.DshRepository.Message>,
+        fresh: List<io.github.bancott.deepport.data.dsh.remote.DshRepository.Message>,
+    ): List<io.github.bancott.deepport.data.dsh.remote.DshRepository.Message> {
+        if (old.isEmpty()) return fresh
+        // 数据层是每个 step 一条，按位置 + 角色对齐；对不上再按 (role, text) 找。
+        // 只补空字段，保留实时入库的 stepKey / turnKey（渲染层靠 turnKey 折叠）。
+        return fresh.mapIndexed { i, m ->
+            val prev = old.getOrNull(i)?.takeIf { it.role == m.role }
+                ?: old.firstOrNull { it.role == m.role && it.text == m.text }
+            if (prev == null) {
+                m
+            } else {
+                m.copy(
+                    text = m.text.ifBlank { prev.text },
+                    thinking = m.thinking.ifBlank { prev.thinking },
+                    usageTokens = m.usageTokens.takeIf { it > 0 } ?: prev.usageTokens,
+                    // usage 分项原文也要补回：重拉的历史通常不带 usage，
+                    // 漏了这句用量卡片就会全 0（动作条数字却是对的）。
+                    usageJson = m.usageJson.ifBlank { prev.usageJson },
+                    stepKey = prev.stepKey,
+                    turnKey = prev.turnKey,
+                )
+            }
+        }
+    }
     LaunchedEffect(imeBottomPx) {
         if (imeBottomPx > lastImePx) attachOpen = false
-        if (imeBottomPx > 0) lastNonZeroIme = imeBottomPx
         lastImePx = imeBottomPx
     }
     LaunchedEffect(state.messages.size) { attachOpen = false }
@@ -243,32 +316,55 @@ fun ChatScreen(
         if (dshNewChatTick > 0) {
             dshCurrent = null
             dshMessages = emptyList()
+            dshUsageByTurn.clear()
             dshStreaming = ""
             dshThinking = ""
             dshError = null
+            DshChatSnapshot.clear()
             dshPermissionLabel = DshConversationConfig.PERMISSIONS[1].label
             dshConfig.permission = DshConversationConfig.PERMISSIONS[1]
         }
     }
 
+    // 状态一有变化就留快照：离开会话页时不用额外时机，返回时自然能接回原样
+    LaunchedEffect(dshSelected?.id, dshMessages, dshSending, dshStreaming, dshThinking) {
+        val sid = dshSelected?.id ?: return@LaunchedEffect
+        if (dshMessages.isEmpty() && dshStreaming.isBlank()) return@LaunchedEffect
+        DshChatSnapshot.save(
+            sessionId = sid,
+            messages = dshMessages,
+            usage = dshUsageByTurn.toMap(),
+            streaming = dshStreaming,
+            thinking = dshThinking,
+            sending = dshSending,
+        )
+    }
+
     LaunchedEffect(dshMode, dshSelected?.id) {
         dshCurrent = dshSelected
-        dshMessages = emptyList()
-        dshStreaming = ""
-        dshThinking = ""
+        // 有快照（刚从设置返回）就先按原样显示：不清空、不转圈、不重拉，
+        // 否则会看到列表清空 → 重新加载 → 跳到底部这一串"刷新"。
+        val restored = DshChatSnapshot.matches(dshSelected?.id)
+        if (!restored) {
+            dshMessages = emptyList()
+            dshUsageByTurn.clear()
+            dshStreaming = ""
+            dshThinking = ""
+        }
         val session = dshSelected
         if (dshMode && session != null) {
-            dshLoading = true
+            if (!restored) dshLoading = true
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                // 恢复态只做静默对齐：内容一致时网页侧逐条比对无变化，不会重绘
                 dshRepoLocal.follow(context, session.id).onSuccess { history ->
-                    android.util.Log.d("DSHDBG", "hist roles=" + history.joinToString(",") { it.role } + " texts=" + history.joinToString("|") { it.text.take(20) })
-                    val dbg = io.github.bancott.deepport.data.dsh.remote.DshBridgeHost.call("historyDebug")
-                    dbg.getOrNull()?.let { android.util.Log.d("DSHDBG", "hist raw=" + it.take(3000)) }
-                    val localUsers = dshMessages.filter { it.role == "user" }
-                    dshMessages = if (history.none { it.role == "user" } && localUsers.isNotEmpty()) {
-                        localUsers + history
-                    } else {
-                        history
+                    if (history.isNotEmpty()) {
+                        val localUsers = dshMessages.filter { it.role == "user" }
+                        val next = if (history.none { it.role == "user" } && localUsers.isNotEmpty()) {
+                            localUsers + history
+                        } else {
+                            history
+                        }
+                        if (!restored || next.size != dshMessages.size) dshMessages = next
                     }
                 }
                 dshRepoLocal.detail(context, session.id).onSuccess { raw ->
@@ -375,7 +471,7 @@ fun ChatScreen(
                                 "step/start" -> dshStepLabel = "正在分析请求"
                                 "tool/call" -> {
                                     val name = event?.optJSONObject("data")?.optString("name").orEmpty()
-                                    dshStepLabel = when {
+                                    val label = when {
                                         name.contains("command") || name.contains("bash") || name.contains("shell") -> "正在运行命令"
                                         name.contains("read") -> "正在读取文件"
                                         name.contains("write") || name.contains("edit") -> "正在写入文件"
@@ -385,12 +481,18 @@ fun ChatScreen(
                                         name.isBlank() -> "正在调用工具"
                                         else -> "正在调用工具"
                                     }
+                                    dshStepLabel = label
+                                    // 过程行累积：这一轮的工具体现在思考折叠区里，不散落到正文
+                                    if (dshProcess.lastOrNull() != label) {
+                                        dshProcess = (dshProcess + label).takeLast(8)
+                                    }
                                 }
                                 "turn/end" -> dshStepLabel = null
                             }
-                            if (eventType == "assistant/message") {
+                            if (eventType == "assistant/message" || eventType == "assistant/attempt") {
                                 runCatching {
-                                    val msg = event?.optJSONObject("data")?.optJSONObject("message")
+                                    val data = event?.optJSONObject("data")
+                                    val msg = data?.optJSONObject("message")
                                     val content = msg?.optJSONArray("content")
                                     var text = ""
                                     var thinking = ""
@@ -403,33 +505,95 @@ fun ChatScreen(
                                             }
                                         }
                                     }
-                                    if (text.isNotBlank()) {
-                                        val last = dshMessages.lastOrNull()
-                                        if (last?.role != "assistant" || last.text != text) {
-                                            dshMessages = dshMessages + io.github.bancott.deepport.data.dsh.remote.DshRepository.Message(
-                                                role = "assistant",
-                                                text = text,
-                                                thinking = thinking,
-                                                time = event?.optLong("time") ?: 0L,
-                                            )
+                                    // 协议里没有 assistant/chunk：流式内容全在 data.stream 的压缩记录里，
+                                    // 展开后才是逐段 text / reasoning。
+                                    if (text.isBlank() && thinking.isBlank()) {
+                                        val (t, r) = io.github.bancott.deepport.data.dsh.remote.DshRepository
+                                            .expandStream(data?.optJSONArray("stream"))
+                                        text = t
+                                        thinking = r
+                                    }
+                                    val usageObj = io.github.bancott.deepport.data.dsh.remote.DshRepository
+                                        .extractUsage(data)
+                                    val usageTokens = io.github.bancott.deepport.data.dsh.remote.DshRepository
+                                        .parseUsage(usageObj)
+                                    val usageJson = usageObj?.toString().orEmpty()
+                                    // 一次性排查日志：usage 到底在不在、键名是什么
+                                    android.util.Log.d(
+                                        "DSHDBG",
+                                        "ev=$eventType usage=" + (usageObj?.toString() ?: "null") +
+                                            " dataKeys=" + (data?.keys()?.asSequence()?.joinToString(",") ?: ""),
+                                    )
+                                    // 稳定去重键：同一 (turn, step) 的重复投递必须替换。
+                                    // 之前用 text 前缀判断——不同 step 文本有前缀关系会误替换，修订非前缀又会追加。
+                                    val turnNo = data?.optInt("turn", -1) ?: -1
+                                    val stepNo = data?.optInt("step", -1) ?: -1
+                                    val stepKey = if (turnNo >= 0 && stepNo >= 0) "$turnNo:$stepNo" else ""
+                                    val turnKey = if (turnNo >= 0) "turn:$turnNo" else ""
+                                    // 实时事件是 usage 分项的权威来源，先按轮存下来
+                                    if (turnKey.isNotBlank() && usageJson.isNotBlank()) {
+                                        dshUsageByTurn[turnKey] = usageJson
+                                    }
+                                    if (eventType == "assistant/attempt") {
+                                        // 流式中间态：只灌实时窗口，不入库。attempt.stream 是整段快照，直接覆盖。
+                                        if (text.isNotBlank() || thinking.isNotBlank()) {
+                                            dshStreaming = text
+                                            dshThinking = thinking
                                         }
+                                    } else if (text.isNotBlank() || thinking.isNotBlank()) {
+                                        // 把本轮工具调用并进思考区：过程性内容只出现在思考折叠栏里
+                                        val processText = dshProcess.joinToString("\n") { "· $it" }
+                                        val piece = listOf(processText, thinking)
+                                            .filter { it.isNotBlank() }
+                                            .joinToString("\n\n")
+                                        // 数据层保留每个 step（渲染层再按 turn 折叠，和 dsh-Go 的
+                                        // _DurableFold + TurnProcessRow 一致）：同一 (turn, step)
+                                        // 的重复投递替换，新 step 追加。
+                                        val existing = if (stepKey.isNotBlank()) {
+                                            dshMessages.indexOfFirst {
+                                                it.role == "assistant" && it.stepKey == stepKey
+                                            }
+                                        } else {
+                                            -1
+                                        }
+                                        val entry = io.github.bancott.deepport.data.dsh.remote.DshRepository.Message(
+                                            role = "assistant",
+                                            text = text,
+                                            thinking = piece,
+                                            time = event?.optLong("time") ?: 0L,
+                                            usageTokens = usageTokens,
+                                            stepKey = stepKey,
+                                            turnKey = turnKey,
+                                            usageJson = usageJson,
+                                        )
+                                        dshMessages = if (existing >= 0) {
+                                            dshMessages.toMutableList().also { it[existing] = entry }
+                                        } else {
+                                            dshMessages + entry
+                                        }
+                                        dshProcess = emptyList()
+                                        // 内容已入库，实时窗口让位给列表里的折叠栏
+                                        dshStreaming = ""
+                                        dshThinking = ""
                                     }
                                 }
                             }
-                            if (eventType == "assistant/chunk") {
-                                android.util.Log.d("DSHDBG", "chunk=" + event?.optJSONObject("data")?.optJSONObject("chunk"))
-                                val chunk = event?.optJSONObject("data")?.optJSONObject("chunk")
-                                when (chunk?.optString("type")) {
-                                    "text-delta" -> dshStreaming += chunk.optString("text")
-                                    "reasoning-delta" -> dshThinking += chunk.optString("text")
-                                }
-                            }
                             if (eventType == "turn/end") {
-                                dshStreaming = ""
-                                dshThinking = ""
+                                dshProcess = emptyList()
+                                // 不在这里清流式块：清了到 messages() 回来之间会闪一段空白。
+                                // 等重拉落库后再收，失败也收。
                                 val elapsed = ((System.currentTimeMillis() - dshTurnStartAt) / 1000).coerceAtLeast(1)
                                 val sec2 = elapsed
-                                dshCompletedLabel = "已完成，用时 " + (if (sec2 >= 60) (sec2 / 60).toString() + "分" + (sec2 % 60).toString() + "秒" else sec2.toString() + "秒")
+                                val turnTokens = dshMessages.filter { it.role == "assistant" }.sumOf { it.usageTokens }
+                                dshCompletedLabel = buildString {
+                                    append("已完成，用时 ")
+                                    append(if (sec2 >= 60) (sec2 / 60).toString() + "分" + (sec2 % 60).toString() + "秒" else sec2.toString() + "秒")
+                                    if (turnTokens > 0) {
+                                        append(" · ")
+                                        append(fmtTokens(turnTokens))
+                                        append(" tokens")
+                                    }
+                                }
                                 dshSending = false
                                 dshRepoLocal.invalidate()
                                 io.github.bancott.deepport.data.dsh.remote.DshSessionMonitor.bumpRefresh()
@@ -444,9 +608,14 @@ fun ChatScreen(
                                     }
                                 }
                                 dshScope.launch {
+                                    val before = dshMessages
                                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                        dshRepoLocal.messages(context, sessionId).onSuccess { dshMessages = it }
+                                        dshRepoLocal.messages(context, sessionId)
+                                            .onSuccess { fresh -> dshMessages = mergeHistory(before, fresh) }
                                     }
+                                    // 落库完成（或失败）后再收流式块，避免中间闪空
+                                    dshStreaming = ""
+                                    dshThinking = ""
                                 }
                             }
                         }
@@ -616,26 +785,14 @@ fun ChatScreen(
         }
     }
 
-    // 面板进度同时驱动两件事：输入栏让出的键盘留白、面板自身高度。
-    // 用一个值驱动，两者之和只会单调变化——不会再出现"先被面板顶上去、再被键盘留白拽下来"的折返。
     val panelVisible = attachOpen && !voiceRecording
-    // 官方面板尺寸变化走 150ms、ease-out（cubic-bezier(0,0,0.58,1)）
-    val panelEasing = CubicBezierEasing(0f, 0f, 0.58f, 1f)
-    val panelProgress by animateFloatAsState(
-        targetValue = if (panelVisible) 1f else 0f,
-        animationSpec = tween(durationMillis = 150, easing = panelEasing),
-        label = "panelProgress",
-    )
-    // 键盘留白补偿：只在「面板展开中」用锁存的键盘高度做过渡（否则输入栏会先掉下去再被面板顶上来）；
-    // 关闭时 keyboard 已经收起，必须按当前 ime（=0）算，否则会把几百 px 的留白重新加回来，
-    // 表现就是收起面板时输入栏先往上弹一下。
-    val padSourcePx = if (panelVisible) maxOf(lastNonZeroIme, imeBottomPx) else imeBottomPx
-    val inputBottomPadding = with(density) {
-        val gapPx = 8.dp.toPx()
-        val extra = (padSourcePx - disclaimerBlockPx).coerceAtLeast(0f)
-        val gap = gapPx * (extra / gapPx).coerceIn(0f, 1f)
-        ((extra + gap) * (1f - panelProgress)).toDp()
-    }
+    val imeOpen = imeBottomPx > 0
+    val imeBottomDp = with(density) { imeBottomPx.toDp() }
+    // 底部只保留一个基准：键盘与导航条取大（键盘已包含导航条），再加固定 10dp 呼吸。
+    // 不随附件面板变化，开关面板时输入栏不会被额外推一下/拽一下。
+    // 有手势条、三键导航、手势条隐藏三种情况下只是 navPad 不同，布局结构一致。
+    val reservedBottom = maxOf(imeBottomDp, navPad) + 10.dp
+    val hasMessages = if (dshMode) dshMessages.isNotEmpty() else state.messages.isNotEmpty()
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -812,22 +969,78 @@ fun ChatScreen(
                         }
                     }
                     val dshUi = buildList {
-                        dshMessages.forEachIndexed { index, m ->
+                        // 和 dsh-Go 的 TurnProcessRow 同一套：数据层每个 step 一条，
+                        // 这里按 turn 把整轮过程收成一条消息 —— 中间 step 的思考与正文全部进
+                        // reasoning（一个折叠栏），只有「最后一条有正文的 step」当回复。
+                        var i = 0
+                        while (i < dshMessages.size) {
+                            val m = dshMessages[i]
+                            if (m.role == "user") {
+                                add(
+                                    MessageUi(
+                                        id = "dsh-u$i",
+                                        role = ChatRole.User,
+                                        text = m.text,
+                                        status = MessageStatus.Completed,
+                                        timeLabel = dshTimeLabel(m.time),
+                                    ),
+                                )
+                                i++
+                                continue
+                            }
+                            val key = m.turnKey
+                            val group = ArrayList<io.github.bancott.deepport.data.dsh.remote.DshRepository.Message>()
+                            group += m
+                            var j = i + 1
+                            while (
+                                j < dshMessages.size &&
+                                dshMessages[j].role == "assistant" &&
+                                (key.isBlank() || dshMessages[j].turnKey == key)
+                            ) {
+                                group += dshMessages[j]
+                                j++
+                            }
+                            val answerIdx = group.indexOfLast { it.text.isNotBlank() }
+                            val answer = group.getOrNull(answerIdx)
+                            val process = ArrayList<String>()
+                            group.forEachIndexed { k, s ->
+                                if (k != answerIdx) {
+                                    val piece = listOf(s.thinking, s.text)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString("\n\n")
+                                    if (piece.isNotBlank()) process += piece
+                                }
+                            }
+                            if (answer != null && answer.thinking.isNotBlank()) process += answer.thinking
+                            // 一轮总量 = 该轮所有 step 的 usage 逐项相加（对齐 DSH「本轮用量」）。
+                            // 单条 usage 只是该 step 的消耗，取最后一条会严重偏小。
+                            val summed = io.github.bancott.deepport.data.dsh.remote.DshRepository
+                                .sumUsage(group.map { it.usageJson })
+                            val rawUsage = summed.ifBlank { dshUsageByTurn[key].orEmpty() }
+                            val parsedUsage = io.github.bancott.deepport.data.dsh.remote.DshRepository.parseUsage(
+                                runCatching { org.json.JSONObject(rawUsage) }.getOrNull(),
+                            )
+                            val fallbackTokens = group.sumOf { it.usageTokens }
+                            // 分项与总数必须自洽：JSON 解析不出数就退回求和，避免「有数但卡片全 0」
+                            val usageJson = when {
+                                parsedUsage > 0 -> rawUsage
+                                fallbackTokens > 0 -> "{\"totalTokens\":$fallbackTokens}"
+                                else -> ""
+                            }
+                            val usageTokens = if (parsedUsage > 0) parsedUsage else fallbackTokens
                             add(
                                 MessageUi(
-                                    id = "dsh-$index",
-                                    role = if (m.role == "user") ChatRole.User else ChatRole.Assistant,
-                                    text = m.text,
-                                    reasoning = m.thinking,
+                                    id = "dsh-a$i",
+                                    role = ChatRole.Assistant,
+                                    text = answer?.text.orEmpty(),
+                                    reasoning = process.joinToString("\n\n"),
                                     status = MessageStatus.Completed,
-                                    usageTokens = m.usageTokens,
-                                    timeLabel = if (m.time > 0) {
-                                        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(m.time))
-                                    } else {
-                                        null
-                                    },
+                                    usageTokens = usageTokens,
+                                    usageJson = usageJson,
+                                    timeLabel = dshTimeLabel(group.first().time),
                                 ),
                             )
+                            i = j
                         }
                         if (dshSending) {
                             add(
@@ -847,6 +1060,9 @@ fun ChatScreen(
                             )
                         }
                         if (dshStreaming.isNotBlank() || dshThinking.isNotBlank()) {
+                            // 思考中才展开；正文一开始就收起。
+                            // 收起时 label 传 null，让 JS 走「思考 · 首行预览」那条分支。
+                            val thinkingActive = dshThinking.isNotBlank() && dshStreaming.isBlank()
                             add(
                                 MessageUi(
                                     id = "dsh-streaming",
@@ -854,16 +1070,20 @@ fun ChatScreen(
                                     text = dshStreaming,
                                     reasoning = dshThinking,
                                     status = MessageStatus.Streaming,
-                                    reasoningExpanded = true,
-                                    reasoningLabel = if (dshThinking.isNotBlank() && dshStreaming.isBlank()) "思考中…" else "分析中…",
-                                    timeLabel = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()),
+                                    reasoningExpanded = thinkingActive,
+                                    reasoningLabel = if (thinkingActive) "思考中" else null,
+                                    timeLabel = dshTimeLabel(System.currentTimeMillis()),
                                 ),
                             )
                         }
                     }
                     WebChatList(
                         messages = dshUi,
-                        sessionTokens = dshCurrent?.tokens?.toInt() ?: 0,
+                        // 本会话用量：优先按消息累加；bridge 没回 usage 时退回上下文累计
+                        sessionTokens = dshMessages.filter { it.role == "assistant" }
+                            .sumOf { it.usageTokens }
+                            .takeIf { it > 0 }
+                            ?: (dshCurrent?.tokens?.toInt() ?: 0),
                         dshActions = true,
                         drawerProgress = drawerProgress,
                         drawerTravelPx = drawerTravelPx,
@@ -875,9 +1095,17 @@ fun ChatScreen(
                         onSpeakSelection = { _, _ -> },
                         generating = dshSending,
                         scrollToTopTick = scrollToTopTick,
-                        onMessageAction = { _, _ -> },
+                        onMessageAction = { m, action -> if (action == "usage") dshUsageTarget = m },
                         onUserMessageMenu = { _, _, _ -> },
                     )
+                    dshUsageTarget?.let { target ->
+                        DshUsageDialog(
+                            usageJson = target.usageJson,
+                            provider = dshModelProvider.orEmpty(),
+                            model = dshModelId.orEmpty(),
+                            onDismiss = { dshUsageTarget = null },
+                        )
+                    }
                 } else if (state.isEmpty || dshMode) {
                     androidx.compose.animation.AnimatedContent(
                         targetState = dshMode,
@@ -920,7 +1148,10 @@ fun ChatScreen(
                                 Spacer(Modifier.width(12.dp))
                                 Text(
                                     text = "探索未至之境",
-                                    style = DsText.display,
+                                    style = DsText.display.copy(
+                                        fontFamily = io.github.bancott.deepport.ui.theme.DsFonts.serifBold,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    ),
                                     color = colors.textPrimary,
                                 )
                             }
@@ -934,6 +1165,12 @@ fun ChatScreen(
                     // 批次 A：整个消息区换成一个 WebView，网页自己滚动（不再有多个 WebView 抢手势）
                     WebChatList(
                         messages = state.messages,
+                        onOpenLink = onOpenLink,
+                        pendingReading = state.generation == GenerationState.Connecting &&
+                            state.messages.lastOrNull {
+                                it.role == io.github.bancott.deepport.ui.chat.ChatRole.User
+                            }?.attachments?.isNotEmpty() == true,
+                        thinkingEnabled = state.input.deepThinking,
                         sessionTokens = state.sessionTokens,
                         drawerProgress = drawerProgress,
                         drawerTravelPx = drawerTravelPx,
@@ -945,6 +1182,7 @@ fun ChatScreen(
                         onSpeakSelection = onSpeakSelection,
                         generating = state.isGenerating,
                         scrollToTopTick = scrollToTopTick,
+                        conversationKey = "chat-" + (state.messages.firstOrNull()?.id ?: "new"),
                         onMessageAction = { m, action ->
                             when (action) {
                                 "continue" -> onContinueMessage(m)
@@ -1009,12 +1247,19 @@ fun ChatScreen(
                     ) { showPresetMenu = true }
                 }
             }
+            // 附件解析中的状态行：官方是消息区左下角的「正在阅读」，解析完自然进入思考态
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = reservedBottom),
+            ) {
             Box(
                 Modifier.onGloballyPositioned { inputBarBoxBounds = it.boundsInWindow() },
             ) {
+                val disclaimerVisible = !attachOpen && !voiceRecording && !imeOpen
                 inputBarSlot(
                     Modifier
-                        .padding(bottom = inputBottomPadding)
+                        // 底部预留统一由下面那层 Column 承担
                         .alpha(if (voiceRecording) 0f else 1f),
                 )
                 DshPickerPopup(
@@ -1072,7 +1317,8 @@ fun ChatScreen(
                     ) {
                         Surface(
                             modifier = Modifier
-                                .width(200.dp)
+                                // 模型名偏长，加上选中绿点后固定 200dp 会把最后一个字符挤到下一行
+                                .width(244.dp)
                                 .onSizeChanged { modelMenuHeightPx = it.height },
                             shape = RoundedCornerShape(MenuCorner),
                             color = colors.surface3,
@@ -1098,13 +1344,8 @@ fun ChatScreen(
                                                 color = colors.textPrimary,
                                                 modifier = Modifier.weight(1f),
                                             )
-                                            Switch(
+                                            io.github.bancott.deepport.ui.common.DsSwitch(
                                                 checked = dshAgentTeam,
-                                                colors = androidx.compose.material3.SwitchDefaults.colors(
-                                                    uncheckedThumbColor = colors.textSecondary,
-                                                    uncheckedTrackColor = colors.surface1,
-                                                    uncheckedBorderColor = colors.outline,
-                                                ),
                                                 onCheckedChange = { value ->
                                                     dshAgentTeam = value
                                                     val session = dshCurrent
@@ -1259,20 +1500,31 @@ fun ChatScreen(
             // 附件面板展开 / 录音中让位（官方这两块内容都不显示）。
             // 免责声明的收放和面板用同一组时长（展开 220 / 收起 200），两条高度曲线形状一致，
             // 叠在一起时输入栏只会单调移动，不会先向下再被顶上去。
+            // 免责声明：零高度 + 偏移绘制在输入栏下方的预留区里。
+            // 不占布局 → 输入栏位置只由 reservedBottom 决定 → 键盘收起时零回弹。
+            // 只有真正有消息时才显示免责声明；键盘/附件面板/录音时让位。
+            // 用和面板一致的高度动画，保证底部总高度单调变化，不会先掉下去再被顶上来。
             AnimatedVisibility(
-                visible = !attachOpen && !voiceRecording,
-                enter = fadeIn(tween(120)) + expandVertically(tween(200, easing = FastOutSlowInEasing)),
-                exit = fadeOut(tween(120)) + shrinkVertically(tween(220, easing = FastOutSlowInEasing)),
+                visible = hasMessages && !attachOpen && !voiceRecording && !imeOpen,
+                enter = expandVertically(
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    expandFrom = Alignment.Top,
+                ),
+                exit = shrinkVertically(
+                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                    shrinkTowards = Alignment.Top,
+                ),
             ) {
                 Text(
                     text = "回答由 AI 生成，仅供参考",
                     style = DsText.meta.copy(fontSize = 12.sp),
-                    color = if (state.isEmpty) androidx.compose.ui.graphics.Color.Transparent else colors.textTertiary,
+                    color = colors.textTertiary,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = DisclaimerBlockTopPadding, bottom = DisclaimerBlockBottomPadding),
+                        .padding(top = 4.dp, bottom = 2.dp),
                     textAlign = TextAlign.Center,
                 )
+            }
             }
         }
 
@@ -1386,6 +1638,9 @@ private fun DshMenuRow(label: String, arrow: Boolean, dot: Boolean = false, onCl
             text = label,
             style = DsText.body.copy(fontSize = 15.sp),
             color = colors.textPrimary,
+            // 固定文案：宁可省略也不折行（换字体后字形变宽尤其明显）
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (dot) {
@@ -1463,7 +1718,11 @@ private fun EmptyState(greeting: String, dshMode: Boolean = false) {
                     Spacer(Modifier.width(12.dp))
                     Text(
                         text = displayGreeting,
-                        style = DsText.display,
+                        // 问候语固定思源宋体加粗，不跟随自定义字体
+                        style = DsText.display.copy(
+                            fontFamily = io.github.bancott.deepport.ui.theme.DsFonts.serifBold,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        ),
                         color = colors.textPrimary,
                     )
                 }
@@ -1472,7 +1731,10 @@ private fun EmptyState(greeting: String, dshMode: Boolean = false) {
                 Spacer(Modifier.height(16.dp))
                 Text(
                     text = displayGreeting,
-                    style = DsText.display,
+                    style = DsText.display.copy(
+                        fontFamily = io.github.bancott.deepport.ui.theme.DsFonts.serifBold,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    ),
                     color = colors.textPrimary,
                 )
             }
@@ -1561,3 +1823,50 @@ private val DisclaimerBlockHeight = 27.dp
 
 
 
+
+/**
+ * 会话页状态快照。
+ *
+ * 进「设置 / 模型 / 外观」等页面时 ChatScreen 会离开组合，`remember` 全部丢失，
+ * 返回后会走一遍「清空 → follow() 拉取 → 重新渲染」，看起来就是整页刷新、还跳回底部。
+ * 这里留一份进程内快照：返回时首帧内容与离开前完全一致，
+ * 网页侧 render() 逐条比对无差异，DOM 和滚动位置都不会动。
+ */
+private data class DshChatSnap(
+    val sessionId: String,
+    val messages: List<io.github.bancott.deepport.data.dsh.remote.DshRepository.Message>,
+    val usage: Map<String, String>,
+    val streaming: String,
+    val thinking: String,
+    val sending: Boolean,
+    val at: Long,
+)
+
+private object DshChatSnapshot {
+    private var snap: DshChatSnap? = null
+    private const val TTL_MS = 30 * 60 * 1000L
+
+    fun take(sessionId: String?): DshChatSnap? {
+        val s = snap ?: return null
+        if (sessionId == null || s.sessionId != sessionId) return null
+        if (System.currentTimeMillis() - s.at > TTL_MS) return null
+        return s
+    }
+
+    fun matches(sessionId: String?): Boolean = take(sessionId) != null
+
+    fun save(
+        sessionId: String,
+        messages: List<io.github.bancott.deepport.data.dsh.remote.DshRepository.Message>,
+        usage: Map<String, String>,
+        streaming: String,
+        thinking: String,
+        sending: Boolean,
+    ) {
+        snap = DshChatSnap(sessionId, messages, usage, streaming, thinking, sending, System.currentTimeMillis())
+    }
+
+    fun clear() {
+        snap = null
+    }
+}

@@ -59,6 +59,10 @@ data class MessageEntity(
     val attachmentsJson: String?,
     val sourcesJson: String?,
     val errorHint: String?,
+    /** 思考链要素（搜索 / 浏览网页 / 思考片段），JSON 数组；老数据为 null */
+    val stepsJson: String? = null,
+    /** OCR 识别页数（用量卡片里的「OCR」）；老数据为 null */
+    val usageOcrPages: Int? = null,
 )
 
 @Dao
@@ -96,7 +100,7 @@ interface ChatDao {
 
 @Database(
     entities = [ConversationEntity::class, MessageEntity::class],
-    version = 2,
+    version = 4,
     exportSchema = false,
 )
 abstract class ChatDatabase : RoomDatabase() {
@@ -114,12 +118,26 @@ abstract class ChatDatabase : RoomDatabase() {
             }
         }
 
+        /** v4：消息表补 OCR 页数列 */
+        private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN usageOcrPages INTEGER")
+            }
+        }
+
+        /** v3：消息表补思考链要素列 */
+        private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN stepsJson TEXT")
+            }
+        }
+
         fun get(context: Context): ChatDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,
                 ChatDatabase::class.java,
                 "ds_chat.db",
-            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
         }
     }
 }

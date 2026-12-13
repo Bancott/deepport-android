@@ -69,6 +69,23 @@ data class SourceItem(
  * branchIndex / branchCount 是**派生字段**（由 ViewModel 每次重算 active path 时填），
  * 数据层不落盘，避免切换分支后一堆节点要同时改。
  */
+/**
+ * 思考链时间线上的一个要素（普通模式）。
+ * 与官方 chat-demo 的 Step 对齐，目前接 search（搜索）与 open（浏览网页）两类。
+ */
+data class ChatStep(
+    /** thinking | search | open */
+    val type: String,
+    /** thinking 片段的正文 */
+    val text: String = "",
+    val count: Int = 0,
+    val items: List<SourceItem> = emptyList(),
+    /** 搜索词（search 步用于展示「正在搜索 …」） */
+    val queries: List<String> = emptyList(),
+    /** wip | done | failed */
+    val status: String = "done",
+)
+
 data class MessageUi(
     val id: String,
     val role: ChatRole,
@@ -86,11 +103,15 @@ data class MessageUi(
     val dshRunning: Boolean = false,
     val dshStep: String? = null,
     val usageTokens: Int = 0,
+    /** DSH：原始 usage JSON（input/output/cacheRead/cacheWrite/reasoning），点用量图标弹卡片用 */
+    val usageJson: String = "",
     val reasoningExpanded: Boolean = false,
     /** 联网搜索来源数量，0 表示不显示来源 pill */
     val sourcesCount: Int = 0,
     /** 来源明细（接口有返回才填） */
     val sources: List<SourceItem> = emptyList(),
+    /** 思考链要素（搜索 / 浏览网页），空则按旧的纯文本样式渲染 */
+    val steps: List<ChatStep> = emptyList(),
     /** 分支切换器：第几条 / 共几条（派生，不持久化） */
     val branchIndex: Int = 1,
     val branchCount: Int = 1,

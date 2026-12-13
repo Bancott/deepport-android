@@ -30699,7 +30699,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const srcKind = data2.source && data2.source.kind || "";
     if (role === "user" && srcKind && srcKind !== "user") return [];
     if (role === "user" && text.trim().startsWith("Time sampled while preparing turn")) return [];
-    if (!text.trim() && !thinking.trim()) return [];
+    // assistant 即使没有正文/思考（纯工具调用轮）也要保留：它带 usage，
+    // 丢掉会让「本轮用量」少算。渲染层按轮折叠，空内容不会多出一个气泡。
+    if (role !== "assistant" && !text.trim() && !thinking.trim()) return [];
     const num = (x) => Number(x) || 0;
     const u = data2.usage || data2.message && data2.message.usage || {};
     const usageTokens = num(u.inputTokens) + num(u.cacheReadTokens) + num(u.cacheWriteTokens) + num(u.outputTokens);
@@ -30707,7 +30709,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (typeof time3 === "string") time3 = Date.parse(time3) || 0;
     if (time3 > 0 && time3 < 1e12) time3 = time3 * 1e3;
     time3 = Math.round(time3);
-    return [{ role, text: text.trim(), thinking: thinking.trim(), seq: ev.seq || 0, time: time3, usageTokens }];
+    return [{ role, text: text.trim(), thinking: thinking.trim(), seq: ev.seq || 0, time: time3, usageTokens, usage: u && Object.keys(u).length ? u : void 0 }];
   }
   async function sessionMessages(sessionId, maxMessages) {
     if (!alpha) throw new Error("not connected");

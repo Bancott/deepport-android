@@ -31,6 +31,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import io.github.bancott.deepport.ui.common.AppText as Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -165,6 +167,9 @@ private fun RowItem(
             text = title,
             style = DsText.label.copy(fontSize = 16.sp),
             color = titleColor ?: colors.textPrimary,
+            // 单行语义：换字体后字形变宽也不要折成两行
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         trailing?.invoke()
@@ -173,6 +178,8 @@ private fun RowItem(
                 text = value,
                 style = DsText.caption.copy(fontSize = 14.sp),
                 color = colors.textSecondary,
+                maxLines = 1,
+                softWrap = false,
             )
         }
         if (showChevron && onClick != null) {
@@ -187,19 +194,8 @@ private fun RowItem(
 }
 
 @Composable
-private fun GreenSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onChange,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = SwitchGreen,
-            uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = DsTheme.colors.surface3,
-            uncheckedBorderColor = Color.Transparent,
-        ),
-    )
-}
+private fun GreenSwitch(checked: Boolean, onChange: (Boolean) -> Unit) =
+    io.github.bancott.deepport.ui.common.DsSwitch(checked = checked, onCheckedChange = onChange)
 
 @Composable
 private fun Caption(text: String) {
@@ -220,9 +216,26 @@ fun DataScreen(
     onExportAll: () -> Unit = {},
     onImport: () -> Unit = {},
     onDeleteAll: () -> Unit = {},
+    onCleanupStorage: () -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
+    // 存储占用明细：先量清楚再决定清什么，避免"看着大就全删"
+    var storage by remember { mutableStateOf<List<Pair<String, Long>>?>(null) }
+    var storageTick by remember { mutableStateOf(0) }
+    val storageScope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(storageTick) {
+        storage = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val data = context.dataDir
+            listOf(
+                "数据库（对话记录）" to dirSize(java.io.File(data, "databases")),
+                "附件（图片 / 文档）" to dirSize(java.io.File(context.filesDir, "attachments")),
+                "字体" to dirSize(java.io.File(context.filesDir, "fonts")),
+                "网页数据（WebView）" to dirSize(java.io.File(data, "app_webview")),
+                "缓存" to dirSize(context.cacheDir),
+            )
+        }
+    }
     // "数据用于优化体验"已移除：这是自建壳，没有官方后端，这个开关没有任何实际作用。
     SettingsSubPage("数据管理", onBack) {
         Card {
@@ -249,6 +262,50 @@ fun DataScreen(
         Card {
             RowItem(title = "导出所有历史对话", onClick = onExportAll)
             RowItem(title = "导入历史对话", onClick = onImport)
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Card {
+            storage?.forEach { (label, bytes) ->
+                RowItem(
+                    title = label,
+                    value = formatSize(bytes),
+                    showChevron = false,
+                    onClick = null,
+                )
+            } ?: RowItem(title = "正在统计…", showChevron = false, onClick = null)
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Card {
+            RowItem(
+                title = "清理未引用附件",
+                value = "删除对话后释放空间",
+                showChevron = false,
+                onClick = {
+                    onCleanupStorage()
+                    storageScope.launch {
+                        kotlinx.coroutines.delay(800)
+                        storageTick++
+                    }
+                },
+            )
+            RowItem(
+                title = "清理缓存",
+                value = "不影响对话",
+                showChevron = false,
+                onClick = {
+                    storageScope.launch {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                            val web = java.io.File(context.dataDir, "app_webview")
+                            listOf("Cache", "Code Cache", "GPUCache", "Service Worker")
+                                .forEach { java.io.File(web, it).deleteRecursively() }
+                        }
+                        storageTick++
+                    }
+                },
+            )
         }
 
         Spacer(Modifier.height(12.dp))
@@ -422,7 +479,7 @@ private fun HelpParagraph(text: String, top: Dp = 0.dp) {
 
 /**
  * 帮助与反馈：原生页面（不再打开 chat.deepseek.com）。
- * 内容是第三方免责声明 + 项目主页 + API Key / 充值的完整教程 + 安全提醒。
+ * 内容是第三方免责声明 + 项目主页 + API Key 获取教程 + 远程连接 + 安全提醒。
  */
 @Composable
 fun HelpScreen(onBack: () -> Unit) {
@@ -454,15 +511,40 @@ fun HelpScreen(onBack: () -> Unit) {
         }
         Caption("遇到问题、需要源码或想反馈建议，请前往项目主页")
 
-        SectionLabel("获取 API Key 与充值")
+        SectionLabel("获取 API Key")
         Card {
-            HelpParagraph("先进入 DeepSeek 官方开放平台，两种入口任选其一：", top = 16.dp)
-            HelpParagraph("① 直接打开 https://www.deepseek.com/ ，点击「API 开放平台」；", top = 8.dp)
-            HelpParagraph("② 在本应用「设置 → DeepSeek 官方充值」，会跳转浏览器打开官方平台（进去后的步骤与 ① 完全一致）。", top = 4.dp)
-            HelpParagraph("进入平台后：", top = 12.dp)
-            HelpParagraph("1. 登录账号（没有账号先注册）。", top = 6.dp)
-            HelpParagraph("2. 充值：在平台的「充值」页按提示完成支付，到账后即可使用。", top = 2.dp)
-            HelpParagraph("3. 获取 Key：左侧栏选择「API keys」→「创建 API Key」→ 填写名称 → 复制保存。Key 只在创建时完整显示一次，关闭后无法再次查看；如果泄露或不再使用，请直接删除。", top = 2.dp, )
+            HelpParagraph("只要准备一个自己的 API Key 即可使用。", top = 16.dp)
+            HelpParagraph("获取步骤：", top = 12.dp)
+            HelpParagraph("1. 在浏览器打开 https://www.deepseek.com/ ，点击「API 开放平台」。", top = 6.dp)
+            HelpParagraph("2. 登录账号（没有账号先注册）。", top = 2.dp)
+            HelpParagraph("3. 左侧栏选择「API keys」→「创建 API Key」→ 填写名称 → 复制保存。", top = 2.dp)
+            HelpParagraph("4. 回到本应用「设置 → 模型设置」，把 Key 粘贴进去即可。", top = 2.dp)
+            HelpParagraph("Key 只在创建时完整显示一次，关闭后无法再次查看；如果泄露或不再使用，请直接删除。账户余额、充值等操作请在你自己的开放平台账号里完成，本应用不代办。", top = 10.dp)
+            Spacer(Modifier.height(12.dp))
+        }
+
+        SectionLabel("账号与充值")
+        Card {
+            HelpParagraph(
+                "「设置 → 账号管理」可以登录你的 DeepSeek 账号，用于显示昵称与头像；不登录也不影响对话，只要配好 API Key 就能用。",
+                top = 16.dp,
+            )
+            HelpParagraph(
+                "关于充值：手机浏览器打开充值页时，受移动端限制往往无法直接弹出充值二维码，页面会给出对应提示。",
+                top = 10.dp,
+            )
+            HelpParagraph(
+                "· 微信支付：按页面提示复制链接，到微信里打开后继续完成支付；",
+                top = 6.dp,
+            )
+            HelpParagraph(
+                "· 支付宝 / 银行卡：同样按页面提示跳转到对应 App 完成；",
+                top = 2.dp,
+            )
+            HelpParagraph(
+                "· 若始终弹不出二维码，可在电脑浏览器登录同一账号完成充值，余额是账号级的，手机端登录后即可使用。",
+                top = 2.dp,
+            )
             Spacer(Modifier.height(12.dp))
         }
 
@@ -494,10 +576,14 @@ fun HelpScreen(onBack: () -> Unit) {
         }
 
         SectionLabel("安全提醒")
-        Caption(
-            "请认准官网 deepseek.com，不要在其他网站输入密钥或付款。" +
-                "你的 Key 只保存在本机，仅用于向你设置的 API 服务发起请求。",
-        )
+        Card {
+            HelpParagraph(
+                "请认准官网 deepseek.com，不要在其他网站输入密钥或付款。" +
+                    "你的 Key 只保存在本机，仅用于向你设置的 API 服务发起请求。",
+                top = 16.dp,
+            )
+            Spacer(Modifier.height(12.dp))
+        }
     }
 }
 /* ------------------------------ 字体大小 ------------------------------ */
@@ -594,7 +680,7 @@ fun FontSizeScreen(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "获取 Key：官网 →「API 开放平台」→「API keys」→ 创建并复制（只显示一次）。充值入口：设置 → DeepSeek 官方充值（浏览器打开）。",
+                text = "获取 Key：官网 →「API 开放平台」→「API keys」→ 创建并复制（只显示一次），再回本应用「设置 → 模型设置」粘贴。",
                 style = previewBody,
                 color = colors2.textPrimary,
             )
@@ -733,4 +819,285 @@ private fun StepSlider(
                 .background(Color.White),
         )
     }
+}
+
+/* ------------------------------ 字体（类型 / 大小 / 字重） ------------------------------ */
+
+/**
+ * 字体设置二级页。三块：
+ * 1. 字体类型——系统默认 / 内置思源宋体 / 用户导入的字体 / 导入新文件；
+ * 2. 字体大小——沿用原来的六档（0 = 跟随系统）；
+ * 3. 字重——全局正文加粗，问候语固定宋体 Bold 不受此开关影响。
+ */
+@Composable
+fun FontSettingsScreen(
+    fontPath: String,
+    fontPaths: List<String>,
+    fontBold: Boolean,
+    fontScale: Float,
+    onBack: () -> Unit,
+    onPickFont: () -> Unit,
+    onSelectSystem: () -> Unit,
+    onSelectBuiltin: () -> Unit,
+    onSelectFont: (String) -> Unit,
+    onDeleteFonts: (List<String>) -> Unit,
+    onBoldChange: (Boolean) -> Unit,
+    onScaleChange: (Float) -> Unit,
+) {
+    val colors = DsTheme.colors
+    val steps = listOf(
+        0.85f to "小",
+        0.925f to "较小",
+        1.0f to "标准",
+        1.1f to "较大",
+        1.2f to "大",
+        1.3f to "特大",
+    )
+    var followSystem by remember { mutableStateOf(fontScale == 0f) }
+    var index by remember {
+        val found = steps.indexOfFirst { kotlin.math.abs(it.first - fontScale) < 0.01f }
+        mutableStateOf(if (found >= 0) found else 2)
+    }
+    var editing by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    val builtin = io.github.bancott.deepport.ui.theme.DsFonts.isBuiltin(fontPath)
+    val imported = fontPaths.filterNot { io.github.bancott.deepport.ui.theme.DsFonts.isBuiltin(it) }
+
+    // 退出编辑时清空勾选，避免下次进来残留
+    fun exitEditing() {
+        editing = false
+        selected = emptySet()
+    }
+
+    SettingsSubPage("字体", onBack) {
+        // 导入放最上面：以后每导入一个就在下面追加一行
+        Card {
+            RowItem(
+                title = "导入字体文件…",
+                showChevron = true,
+                onClick = onPickFont,
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 32.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "字体类型",
+                style = DsText.caption.copy(fontSize = 13.sp),
+                color = colors.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            if (editing) {
+                Text(
+                    text = "删除 (${selected.size})",
+                    style = DsText.caption.copy(fontSize = 13.sp),
+                    color = if (selected.isEmpty()) colors.textTertiary else colors.danger,
+                    modifier = Modifier
+                        .then(
+                            if (selected.isEmpty()) Modifier
+                            else Modifier.clickable {
+                                onDeleteFonts(selected.toList())
+                                exitEditing()
+                            },
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                Text(
+                    text = "完成",
+                    style = DsText.caption.copy(fontSize = 13.sp),
+                    color = colors.primary,
+                    modifier = Modifier
+                        .clickable { exitEditing() }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            } else if (imported.isNotEmpty()) {
+                Text(
+                    text = "编辑",
+                    style = DsText.caption.copy(fontSize = 13.sp),
+                    color = colors.primary,
+                    modifier = Modifier
+                        .clickable {
+                            editing = true
+                            selected = emptySet()
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+
+        Card {
+            RowItem(
+                title = "系统默认",
+                value = if (fontPath.isBlank()) "✓" else null,
+                showChevron = false,
+                titleColor = if (editing) colors.textTertiary else null,
+                onClick = if (editing) null else onSelectSystem,
+            )
+            RowItem(
+                title = "思源宋体",
+                value = if (builtin) "✓" else null,
+                showChevron = false,
+                titleColor = if (editing) colors.textTertiary else null,
+                onClick = if (editing) null else onSelectBuiltin,
+            )
+            imported.forEach { path ->
+                val name = io.github.bancott.deepport.ui.theme.DsFonts.displayName(path)
+                if (editing) {
+                    RowItem(
+                        title = name,
+                        showChevron = false,
+                        leading = { SelectDot(path in selected) },
+                        onClick = {
+                            selected = if (path in selected) selected - path else selected + path
+                        },
+                    )
+                } else {
+                    RowItem(
+                        title = name,
+                        value = if (path == fontPath) "✓" else null,
+                        showChevron = false,
+                        onClick = { onSelectFont(path) },
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 32.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "字体大小",
+                style = DsText.caption.copy(fontSize = 13.sp),
+                color = colors.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Card {
+            RowItem(
+                title = "跟随系统",
+                showChevron = false,
+                trailing = {
+                    io.github.bancott.deepport.ui.common.DsSwitch(
+                        checked = followSystem,
+                        onCheckedChange = { enabled ->
+                            followSystem = enabled
+                            onScaleChange(if (enabled) 0f else steps[index].first)
+                        },
+                    )
+                },
+                onClick = null,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = steps.first().second,
+                    style = DsText.caption.copy(fontSize = 12.sp),
+                    color = colors.textTertiary,
+                )
+                androidx.compose.material3.Slider(
+                    value = index.toFloat(),
+                    onValueChange = { v ->
+                        index = v.toInt().coerceIn(0, steps.size - 1)
+                        followSystem = false
+                        onScaleChange(steps[index].first)
+                    },
+                    valueRange = 0f..(steps.size - 1).toFloat(),
+                    steps = steps.size - 2,
+                    enabled = !followSystem,
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                )
+                Text(
+                    text = steps.last().second,
+                    style = DsText.caption.copy(fontSize = 12.sp),
+                    color = colors.textTertiary,
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 32.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "字重",
+                style = DsText.caption.copy(fontSize = 13.sp),
+                color = colors.textSecondary,
+            )
+        }
+        Card {
+            RowItem(
+                title = "正文加粗",
+                showChevron = false,
+                trailing = { io.github.bancott.deepport.ui.common.DsSwitch(fontBold, onBoldChange) },
+                onClick = { onBoldChange(!fontBold) },
+            )
+        }
+        Text(
+            text = "问候语固定使用思源宋体加粗，不受此开关影响。",
+            style = DsText.caption.copy(fontSize = 12.sp),
+            color = colors.textTertiary,
+            modifier = Modifier.padding(start = 32.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        )
+    }
+}
+
+/** 批量删除时的勾选圆点：选中为主色实心 + 白色对勾 */
+@Composable
+private fun SelectDot(selected: Boolean) {
+    val colors = DsTheme.colors
+    androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
+        if (selected) {
+            drawCircle(colors.primary)
+            val mark = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width * 0.28f, size.height * 0.52f)
+                lineTo(size.width * 0.44f, size.height * 0.68f)
+                lineTo(size.width * 0.73f, size.height * 0.34f)
+            }
+            drawPath(
+                path = mark,
+                color = Color.White,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = 2.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                ),
+            )
+        } else {
+            drawCircle(
+                color = colors.outline,
+                radius = size.minDimension / 2f - 1.dp.toPx(),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()),
+            )
+        }
+    }
+}
+
+/** 目录递归求大小（不存在的目录算 0） */
+private fun dirSize(dir: java.io.File): Long {
+    if (!dir.exists()) return 0L
+    return runCatching {
+        dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+    }.getOrDefault(0L)
+}
+
+/** 10.4MB / 512KB */
+private fun formatSize(bytes: Long): String = when {
+    bytes >= 1024L * 1024 * 1024 -> String.format(java.util.Locale.US, "%.2fGB", bytes / 1024.0 / 1024 / 1024)
+    bytes >= 1024L * 1024 -> String.format(java.util.Locale.US, "%.1fMB", bytes / 1024.0 / 1024)
+    bytes >= 1024L -> String.format(java.util.Locale.US, "%dKB", bytes / 1024)
+    else -> "${bytes}B"
 }

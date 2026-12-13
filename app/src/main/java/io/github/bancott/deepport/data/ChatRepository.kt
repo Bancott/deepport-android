@@ -20,6 +20,18 @@ sealed interface StreamEvent {
     data class Finish(val reason: String) : StreamEvent
     /** 联网搜索来源 */
     data class Sources(val items: List<io.github.bancott.deepport.ui.chat.SourceItem>) : StreamEvent
+    /** 思考链工具步骤：status 为空表示开始，done/failed 表示结束 */
+    data class ToolStep(
+        val id: String,
+        val kind: String,
+        val status: String?,
+        val count: Int,
+        val items: List<io.github.bancott.deepport.ui.chat.SourceItem>,
+        val queries: List<String> = emptyList(),
+        val url: String = "",
+        val title: String = "",
+        val pattern: String = "",
+    ) : StreamEvent
     /** 服务端补的会话标题（只请求一次） */
     data class Title(val title: String) : StreamEvent
     data object Done : StreamEvent
@@ -61,6 +73,25 @@ class ChatRepository(
             is ApiEvent.Thinking -> StreamEvent.Reasoning(event.delta)
             is ApiEvent.Text -> StreamEvent.Content(event.delta)
             is ApiEvent.Sources -> StreamEvent.Sources(event.items)
+            is ApiEvent.ToolUse -> StreamEvent.ToolStep(
+                id = event.id,
+                kind = event.kind,
+                status = null,
+                count = 0,
+                items = emptyList(),
+                queries = event.queries,
+                url = event.url,
+                pattern = event.pattern,
+            )
+            is ApiEvent.ToolResult -> StreamEvent.ToolStep(
+                id = event.id,
+                kind = event.kind,
+                status = "done",
+                count = event.count,
+                items = event.items,
+                url = event.url,
+                title = event.title,
+            )
             is ApiEvent.Title -> StreamEvent.Title(event.title)
             is ApiEvent.Usage -> StreamEvent.Usage(
                 promptTokens = event.input,

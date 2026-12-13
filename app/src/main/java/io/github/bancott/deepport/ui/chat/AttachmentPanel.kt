@@ -41,7 +41,6 @@ fun AttachmentPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp),
     ) {
         Row(

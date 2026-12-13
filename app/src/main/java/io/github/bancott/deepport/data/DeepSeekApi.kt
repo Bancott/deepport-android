@@ -35,6 +35,27 @@ sealed interface ApiEvent {
     data class Thinking(val delta: String) : ApiEvent
     data class Text(val delta: String) : ApiEvent
     data class Sources(val items: List<SourceItem>) : ApiEvent
+    /**
+     * 服务端工具调用开始（对齐官方 chat-demo 的 server_tool_use）：
+     * action = search / open_page / find_in_page / read_link，queries 为搜索词数组。
+     */
+    data class ToolUse(
+        val id: String,
+        val kind: String,
+        val queries: List<String> = emptyList(),
+        val url: String = "",
+        val pattern: String = "",
+        val title: String = "",
+    ) : ApiEvent
+    /** 工具结果（按 tool_use_id 关联回对应步骤） */
+    data class ToolResult(
+        val id: String,
+        val kind: String,
+        val count: Int,
+        val items: List<SourceItem> = emptyList(),
+        val title: String = "",
+        val url: String = "",
+    ) : ApiEvent
     data class Usage(val input: Int, val output: Int, val cacheRead: Int = 0) : ApiEvent
     data class Stop(val reason: String) : ApiEvent
     /** message_delta 里下发的会话标题（只在请求带 title 时出现） */
@@ -195,6 +216,66 @@ class DeepSeekApi {
         return when (obj.optString("type")) {
             "content_block_start" -> {
                 val block = obj.optJSONObject("content_block") ?: return Frame()
+                // 工具开始：官方 chat-demo 的「正在搜索 / 正在浏览网页」就来自这里
+                if (block.optString("type") == "server_tool_use") {
+                    val id = block.optString("id")
+                    val input = block.optJSONObject("input")
+                    val action = input?.optString("action").orEmpty()
+                    val kind = when (action) {
+                        "search" -> "search"
+                        "open_page" -> "open"
+                        "find_in_page" -> "find"
+                        "read_link" -> "read_link"
+                        else -> when {
+                            block.optString("name").contains("read_url") -> "read_link"
+                            block.optString("name").contains("search") -> "search"
+                            else -> ""
+                        }
+                    }
+                    if (kind.isNotBlank()) {
+                        val queries = mutableListOf<String>()
+                        input?.optJSONArray("queries")?.let { arr ->
+                            for (i in 0 until arr.length()) {
+                                arr.optString(i).takeIf { it.isNotBlank() }?.let { queries += it }
+                            }
+                        }
+                        val single = input?.optString("query").orEmpty()
+                        if (queries.isEmpty() && single.isNotBlank()) queries += single
+                        return Frame(
+                            listOf(
+                                ApiEvent.ToolUse(
+                                    id = id,
+                                    kind = kind,
+                                    queries = queries,
+                                    url = input?.optString("url").orEmpty(),
+                                    pattern = input?.optString("pattern").orEmpty(),
+                                ),
+                            ),
+                        )
+                    }
+                }
+                if (block.optString("type") == "web_fetch_tool_result") {
+                    val toolId = block.optString("tool_use_id")
+                    val content = block.optJSONObject("content")
+                    val url = content?.optString("url").orEmpty()
+                    // 标题在 content.content.title（document 层），不在 web_fetch_result 顶层
+                    val docTitle = content?.optJSONObject("content")?.optString("title").orEmpty()
+                    val title = docTitle.ifBlank { content?.optString("title").orEmpty() }.ifBlank { url }
+                    return Frame(
+                        listOf(
+                            ApiEvent.ToolResult(
+                                id = toolId,
+                                kind = "open",
+                                count = if (url.isBlank()) 0 else 1,
+                                items = if (url.isBlank()) emptyList() else listOf(
+                                    SourceItem(title = title, url = url, snippet = "", siteIcon = ""),
+                                ),
+                                title = title,
+                                url = url,
+                            ),
+                        ),
+                    )
+                }
                 if (block.optString("type") == "web_search_tool_result") {
                     val arr = block.optJSONArray("content") ?: return Frame()
                     for (i in 0 until arr.length()) {
@@ -210,6 +291,28 @@ class DeepSeekApi {
                             siteIcon = item.optString("site_icon"),
                         )
                     }
+                    val items = (0 until arr.length()).mapNotNull { i ->
+                        val it = arr.optJSONObject(i) ?: return@mapNotNull null
+                        if (it.optString("type") != "web_search_result") return@mapNotNull null
+                        val u = it.optString("url")
+                        if (u.isBlank()) return@mapNotNull null
+                        SourceItem(
+                            title = it.optString("title").ifBlank { it.optString("site_name") }.ifBlank { u },
+                            url = u,
+                            snippet = it.optString("snippet"),
+                            siteIcon = it.optString("site_icon"),
+                        )
+                    }
+                    return Frame(
+                        listOf(
+                            ApiEvent.ToolResult(
+                                id = block.optString("tool_use_id"),
+                                kind = "search",
+                                count = items.size,
+                                items = items,
+                            ),
+                        ),
+                    )
                 }
                 Frame()
             }
