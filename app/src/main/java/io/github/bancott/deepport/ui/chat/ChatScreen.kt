@@ -1507,10 +1507,12 @@ fun ChatScreen(
             // 键盘弹起时跟着 ime 连续收掉，不额外做动画，避免键盘收起最后 27dp 回弹；
             // 附件面板/录音时用动画让位。
             val disclaimerPx = with(density) { DisclaimerBlockHeight.toPx() }
+            // 只按“键盘超出导航条”的部分收回，否则键盘完全消失后声明区再长出来会往上弹一下
+            val navPx = with(density) { navPad.toPx() }
             val imeHideFraction = if (disclaimerPx <= 0f) {
                 1f
             } else {
-                (imeBottomPx / disclaimerPx).coerceIn(0f, 1f)
+                ((imeBottomPx - navPx) / disclaimerPx).coerceIn(0f, 1f)
             }
             val imeDrivenHeight = DisclaimerBlockHeight * (1f - imeHideFraction)
             val panelDrivenHeight by androidx.compose.animation.core.animateDpAsState(
