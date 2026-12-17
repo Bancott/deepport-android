@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.bancott.deepport.data.ApiFile
 import io.github.bancott.deepport.data.ApiMessage
+import io.github.bancott.deepport.data.CallAudioRecorder
 import io.github.bancott.deepport.data.ChatRepository
 import io.github.bancott.deepport.data.ChatStore
 import io.github.bancott.deepport.data.ConversationStore
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -61,6 +63,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
     private var streamJob: Job? = null
+    private var callConnectJob: Job? = null
+    private var callTimerJob: Job? = null
+    private var callListenJob: Job? = null
+    private var callSpeechEpoch = 0
+    private val callAudio = CallAudioRecorder(app)
 
     /** 附件路径 → files API 的 file_id，避免同一文件重复上传 */
     private val uploadedFileIds = HashMap<String, String>()
@@ -198,6 +205,255 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    /* ----------------------------- 语音通话 ----------------------------- */
+
+    /**
+     * 进入当前会话的通话页。
+     *
+     * 通信会话本身不另起：后续通话产生的用户/助手消息都会写进当前会话。
+     * 接通后进入连续链路：VAD 收音 → ASR → 强制不思考的模型请求 → TTS → 再聆听。
+     */
+    fun startCall() {
+        if (_state.value.call.active) return
+
+        // 通话需要 ASR + 模型 + TTS，缺 Key 时直接提示，不进入一个永远接不通的通话页。
+        if (settings.apiKey.isBlank() || settings.model.isBlank()) {
+            _state.update { it.copy(speechError = "请先在「设置 → 模型设置」填写 API Key 并选择模型") }
+            return
+        }
+
+        // 通话和普通文字生成不并发：先把正在跑的回复停掉，避免两边同时改同一棵树。
+        stop()
+        tts.stop()
+        callConnectJob?.cancel()
+        callTimerJob?.cancel()
+        callListenJob?.cancel()
+        callListenJob = null
+        callSpeechEpoch++
+        _state.update {
+            it.copy(call = CallUiState(active = true, phase = CallPhase.Connecting))
+        }
+        callConnectJob = viewModelScope.launch {
+            delay(650)
+            if (!_state.value.call.active) return@launch
+            startCallTimer()
+            // 从普通文字生成切进来时，等上一条流收尾后再开始收音
+            while (_state.value.isGenerating) {
+                delay(80)
+                if (!_state.value.call.active) return@launch
+            }
+            beginCallListening()
+        }
+    }
+
+    private fun startCallTimer() {
+        callTimerJob?.cancel()
+        callTimerJob = viewModelScope.launch {
+            while (_state.value.call.active) {
+                delay(1000)
+                if (!_state.value.call.active) break
+                _state.update {
+                    it.copy(call = it.call.copy(elapsedSeconds = it.call.elapsedSeconds + 1))
+                }
+            }
+        }
+    }
+
+    /** 红色挂断：直接结束通话，回到当前会话页 */
+    fun endCall() {
+        if (!_state.value.call.active) return
+        callConnectJob?.cancel()
+        callConnectJob = null
+        callTimerJob?.cancel()
+        callTimerJob = null
+        callListenJob?.cancel()
+        callListenJob = null
+        callSpeechEpoch++
+        tts.stop()
+        // 正在生成的通话回答尚未完成时，跟随挂断停掉；已完成的消息会持久化保留。
+        if (_state.value.isGenerating) stop()
+        _state.update { it.copy(call = CallUiState()) }
+    }
+
+    fun toggleCallMuted() {
+        if (!_state.value.call.active) return
+        val willMute = !_state.value.call.muted
+        _state.update {
+            it.copy(call = it.call.copy(muted = willMute))
+        }
+        if (willMute) {
+            // 正在等用户说话时才停麦克风；思考/朗读中的静音只影响下一轮。
+            if (_state.value.call.phase == CallPhase.Listening) {
+                callListenJob?.cancel()
+                callListenJob = null
+            }
+        } else if (_state.value.call.phase == CallPhase.Listening) {
+            beginCallListening()
+        }
+    }
+
+    fun toggleCallCaptions() {
+        if (!_state.value.call.active) return
+        _state.update {
+            it.copy(call = it.call.copy(captionsVisible = !it.call.captionsVisible))
+        }
+    }
+
+    /** 大光球下方的「说话或轻触打断」被轻触：停掉本轮朗读，立刻重新聆听。 */
+    fun interruptCall() {
+        if (!_state.value.call.active) return
+        if (_state.value.call.phase != CallPhase.Speaking) return
+        callSpeechEpoch++
+        tts.stop()
+        beginCallListening()
+    }
+
+    /**
+     * 打开/恢复本轮收音。
+     *
+     * 麦克风权限已经由通话入口申请；这里只负责 VAD、ASR，并在识别出文字后
+     * 把一句话交给当前会话走一条「强制不思考」的模型请求。
+     */
+    private fun beginCallListening() {
+        if (!_state.value.call.active) return
+        _state.update { it.copy(call = it.call.copy(phase = CallPhase.Listening)) }
+        if (_state.value.call.muted) return
+        if (_state.value.isGenerating) return
+        if (callListenJob?.isActive == true) return
+
+        callListenJob = viewModelScope.launch {
+            while (true) {
+                if (!_state.value.call.active) break
+                if (_state.value.call.muted) break
+
+                val file = try {
+                    withContext(Dispatchers.IO) { callAudio.listenForUtterance() }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failCall("无法使用麦克风：${e.message ?: "请检查麦克风权限"}")
+                    break
+                } ?: continue
+
+                if (!_state.value.call.active) {
+                    file.delete()
+                    break
+                }
+
+                _state.update {
+                    it.copy(call = it.call.copy(phase = CallPhase.Thinking))
+                }
+
+                val text = try {
+                    withContext(Dispatchers.IO) {
+                        repository.transcribe(settings.baseUrl, settings.apiKey, file)
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    file.delete()
+                    throw e
+                } catch (e: Exception) {
+                    file.delete()
+                    if (!_state.value.call.active) break
+                    _state.update {
+                        it.copy(
+                            speechError = e.message?.takeIf { msg -> msg.isNotBlank() }
+                                ?: "语音识别失败，请重试",
+                            call = it.call.copy(phase = CallPhase.Listening),
+                        )
+                    }
+                    continue
+                }
+                file.delete()
+                if (!_state.value.call.active) break
+
+                val clean = text.trim()
+                if (clean.isEmpty()) {
+                    _state.update { it.copy(call = it.call.copy(phase = CallPhase.Listening)) }
+                    continue
+                }
+                sendCallText(clean)
+                break
+            }
+        }
+    }
+
+    /** 把通话里的一句话写进当前会话，并走一条强制关闭思考的请求。 */
+    private fun sendCallText(text: String) {
+        if (_state.value.isGenerating) return
+        val parentKey = activePath().lastOrNull()?.id.orEmpty()
+        val userId = newId("u")
+        val assistantId = newId("a")
+        nodes[userId] = MessageUi(
+            id = userId,
+            role = ChatRole.User,
+            text = text,
+            status = MessageStatus.Sent,
+            parentId = parentKey.ifEmpty { null },
+        )
+        nodes[assistantId] = MessageUi(
+            id = assistantId,
+            role = ChatRole.Assistant,
+            parentId = userId,
+            status = MessageStatus.Connecting,
+        )
+        activeChild[parentKey] = userId
+        activeChild[userId] = assistantId
+
+        if (title.isBlank()) {
+            title = text.take(20).ifBlank { "新对话" }
+        }
+        _state.update {
+            it.copy(
+                title = title,
+                generation = GenerationState.Connecting,
+                messages = activePath(),
+                sessionTokens = sessionTokens(),
+                call = it.call.copy(phase = CallPhase.Thinking),
+            )
+        }
+        startStream(assistantId, userId, callMode = true)
+    }
+
+    /** 本轮回答生成完：进入朗读，读完后自动回到聆听。 */
+    private fun onCallAnswerComplete(assistantId: String) {
+        if (!_state.value.call.active) return
+        val node = nodes[assistantId] ?: run {
+            beginCallListening()
+            return
+        }
+        if (node.text.isBlank()) {
+            beginCallListening()
+            return
+        }
+        if (settings.apiKey.isBlank()) {
+            _state.update { it.copy(speechError = "请先在「设置 → 模型设置」填写 API Key") }
+            beginCallListening()
+            return
+        }
+        _state.update { it.copy(call = it.call.copy(phase = CallPhase.Speaking)) }
+        val epoch = ++callSpeechEpoch
+        val plain = TtsPlayer.plainText(node.text)
+        if (plain.isBlank()) {
+            beginCallListening()
+            return
+        }
+        val started = startSpeaking(plain, node.id) { _ ->
+            if (epoch == callSpeechEpoch && _state.value.call.active) {
+                // 正常读完、合成失败、音频焦点失败都从这里回到监听；
+                // 错误本身已由 tts.error → speechError 的 toast 提示。
+                beginCallListening()
+            }
+        }
+        if (!started) beginCallListening()
+    }
+
+    /** 麦克风不可用等无法继续通话的硬错误：提示后结束通话，避免页面卡在假聆听。 */
+    private fun failCall(message: String) {
+        if (!_state.value.call.active) return
+        _state.update { it.copy(speechError = message) }
+        endCall()
+    }
+
     fun deleteConversation(id: String) {
         store.delete(id)
         if (id == currentId) newChat()
@@ -317,6 +573,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         it.copy(input = it.input.copy(smartSearch = !it.input.smartSearch))
     }
 
+    /** 通话设置里的「智能搜索」直接写值，避免开关状态和实际不一致 */
+    fun setSmartSearch(enabled: Boolean) = _state.update {
+        it.copy(input = it.input.copy(smartSearch = enabled))
+    }
+
     fun toggleInputMode() = _state.update {
         val next = if (it.input.mode == InputMode.Text) InputMode.Voice else InputMode.Text
         it.copy(input = it.input.copy(mode = next))
@@ -332,8 +593,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(isSpeechOutputOn = enabled) }
     }
 
-    fun speakMessage(message: MessageUi): Boolean =
-        startSpeaking(TtsPlayer.plainText(message.text), message.id)
+    fun speakMessage(
+        message: MessageUi,
+        onFinished: ((Boolean) -> Unit)? = null,
+    ): Boolean = startSpeaking(TtsPlayer.plainText(message.text), message.id, onFinished)
 
     /** 朗读系统选区里的文字：走同一套 App 内置 TTS（不是系统 TTS）。
      *  带上所属消息 id，动作条的朗读按钮才能同步切成"朗读中"的波形。 */
@@ -349,15 +612,26 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
      * 动作条的喇叭：朗读这一条回答；没有正文时返回 false 让 UI 给个提示。
      * 正在读同一条时再点 = 停止；读别的消息时先停旧的再起新的。
      */
-    private fun startSpeaking(text: String, messageId: String?): Boolean {
-        if (text.isBlank()) return false
+    private fun startSpeaking(
+        text: String,
+        messageId: String?,
+        onFinished: ((Boolean) -> Unit)? = null,
+    ): Boolean {
+        if (text.isBlank()) {
+            onFinished?.invoke(false)
+            return false
+        }
         val current = _state.value
         if (current.readingState != ReadAloudState.Idle) {
             tts.stop()
-            if (messageId != null && current.readingMessageId == messageId) return true
+            if (messageId != null && current.readingMessageId == messageId) {
+                onFinished?.invoke(false)
+                return true
+            }
         }
         if (settings.apiKey.isBlank()) {
             _state.update { it.copy(speechError = "请先在「设置 → 模型设置」填写 API Key") }
+            onFinished?.invoke(false)
             return true
         }
         _state.update { it.copy(readingMessageId = messageId) }
@@ -376,6 +650,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 text = text,
                 voice = voice,
             ),
+            onFinished = onFinished,
         )
         return true
     }
@@ -681,11 +956,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val current = _state.value
         if (current.isGenerating) return
         if (message.role != ChatRole.Assistant) return
+        val path = activePath()
+        if (path.lastOrNull()?.id != message.id) return
         // 老数据/分支切换后 nodes 里可能没有这条，退回当前分支查找
         val node = nodes[message.id]
-            ?: activePath().firstOrNull { it.id == message.id }
+            ?: path.firstOrNull { it.id == message.id }
             ?: return
-        if (node.text.isBlank()) return
+        // 和官方 chat-demo 的 canContinueReply 对齐：
+        // 只有被停止或达到输出上限的回复可续写；联网工具调用过的回复不能续写。
+        val canContinue = (node.status == MessageStatus.Aborted ||
+            (node.status == MessageStatus.Completed && node.finishReason == "length")) &&
+            node.finishReason != "refusal" &&
+            node.finishReason != "tool_use" &&
+            node.steps.none { it.type != "thinking" } &&
+            node.sourcesCount == 0 &&
+            node.sources.isEmpty() &&
+            node.text.isNotBlank()
+        if (!canContinue) return
         nodes[message.id] = node
         nodes[message.id] = node.copy(
             status = MessageStatus.Connecting,
@@ -695,8 +982,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(generation = GenerationState.Connecting, messages = activePath())
         }
-        // parentId 缺失时退回当前分支上一条，避免静默失败
-        val path = activePath()
         val idx = path.indexOfFirst { it.id == message.id }
         val parentKey = message.parentId ?: path.getOrNull(idx - 1)?.id.orEmpty()
         startStream(message.id, parentKey, resume = node)
@@ -723,21 +1008,29 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     /* ----------------------------- 流式请求 ----------------------------- */
 
-    private fun startStream(assistantId: String, parentKey: String, resume: MessageUi? = null) {
+    private fun startStream(
+        assistantId: String,
+        parentKey: String,
+        resume: MessageUi? = null,
+        callMode: Boolean = false,
+    ) {
         // 新一轮生成开始，先停掉上一条正在朗读的声音
         tts.stop()
         val apiKey = settings.apiKey
         val model = settings.model
         if (apiKey.isBlank() || model.isBlank()) {
             fail(assistantId, "请先在「设置 → 模型设置」填写 API Key 并选择模型")
+            if (callMode && _state.value.call.active) beginCallListening()
             return
         }
         val history = historyTo(parentKey)
-        val thinking = _state.value.input.deepThinking
+        // 续写请求不再套用当前输入的思考开关：已有前缀不经签名回放，按普通文本前缀续写最稳
+        // 通话模式固定关闭深度思考；续写仍按纯文本前缀处理。
+        val thinking = if (callMode || resume != null) false else _state.value.input.deepThinking
         val enableSearch = _state.value.input.smartSearch
         // 第一轮才让服务端补标题（history 已含本轮提问，所以看有没有历史回答）；
         // 已经手动改过标题就不再请求
-        val requestTitle = history.none { it.role == ChatRole.Assistant } && !titleEdited
+        val requestTitle = resume == null && history.none { it.role == ChatRole.Assistant } && !titleEdited
 
         streamJob = viewModelScope.launch {
             // 附件先走 files API 换成 file_id，再拼进消息
@@ -747,9 +1040,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 fail(assistantId, e.message ?: "附件上传失败，请检查网络后重试")
+                if (callMode && _state.value.call.active) beginCallListening()
                 return@launch
             }
-            val withPrefix = if (resume != null && resume.text.isNotBlank()) {
+            val canPrepend = resume != null && resume.text.isNotBlank()
+            val withPrefix = if (canPrepend) {
                 messages + ApiMessage(role = "assistant", text = resume.text)
             } else {
                 messages
@@ -762,6 +1057,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 requestTitle,
                 resumeText = resume?.text.orEmpty(),
                 resumeReasoning = resume?.reasoning.orEmpty(),
+                resumeSteps = resume?.steps.orEmpty(),
+                resumeCitations = resume?.citations.orEmpty(),
+                callMode = callMode,
             )
         }
     }
@@ -815,6 +1113,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         requestTitle: Boolean,
         resumeText: String = "",
         resumeReasoning: String = "",
+        resumeSteps: List<ChatStep> = emptyList(),
+        resumeCitations: List<InlineCitation> = emptyList(),
+        callMode: Boolean = false,
     ) {
         val startedAt = System.currentTimeMillis()
         val reasoning = StringBuilder(resumeReasoning)
@@ -823,7 +1124,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         var firstContentAt = 0L
         var usage: TokenUsage? = null
         var sources: List<SourceItem> = emptyList()
-        val stepAcc = mutableListOf<ChatStep>()
+        val stepAcc = resumeSteps.toMutableList()
+        val citations = resumeCitations.toMutableList()
         // tool_use_id → stepAcc 下标，用于把结果回填到对应步骤
         val toolStepIndex = HashMap<String, Int>()
         var finishReason: String? = null
@@ -844,6 +1146,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 sources = sources,
                 sourcesCount = sources.size,
                 steps = stepAcc.toList(),
+                citations = citations.toList(),
             )
             _state.update { it.copy(messages = activePath()) }
         }
@@ -909,6 +1212,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         content.append(event.delta)
                         flush()
+                    }
+
+                    is StreamEvent.Citation -> {
+                        if (event.url.isNotBlank()) {
+                            // citations_delta 在文本块末尾到达；角标放在块尾空白之前
+                            var offset = content.length
+                            while (offset > 0 && content[offset - 1].isWhitespace()) offset--
+                            val mark = InlineCitation(
+                                offset = offset,
+                                index = event.index,
+                                url = event.url,
+                                title = event.title,
+                            )
+                            if (citations.none { it.offset == mark.offset && it.url == mark.url }) {
+                                citations += mark
+                                flush(force = true)
+                            }
+                        }
                     }
 
                     is StreamEvent.Usage -> {
@@ -1070,8 +1391,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             persist()
-            // 顶栏朗读开关打开时，回答生成完自动读一遍
-            if (_state.value.isSpeechOutputOn) {
+            if (callMode) {
+                // 通话回答不走普通聊天的「自动朗读」开关，由通话状态机统一朗读并接回聆听。
+                onCallAnswerComplete(assistantId)
+            } else if (_state.value.isSpeechOutputOn) {
+                // 顶栏朗读开关打开时，回答生成完自动读一遍
                 nodes[assistantId]?.let { speakMessage(it) }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1087,6 +1411,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             flush(force = true)
             fail(assistantId, e.message ?: "请求失败，请稍后重试")
+            if (callMode && _state.value.call.active) beginCallListening()
         }
     }
 

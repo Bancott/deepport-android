@@ -3,10 +3,12 @@ package io.github.bancott.deepport
 import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -20,6 +22,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,6 +38,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.FileProvider
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +77,7 @@ import io.github.bancott.deepport.ui.chat.RenameConversationDialog
 import io.github.bancott.deepport.ui.chat.SearchOverlay
 import io.github.bancott.deepport.ui.chat.SearchScreen
 import io.github.bancott.deepport.ui.chat.rememberVoiceInput
+import io.github.bancott.deepport.ui.call.CallScreen
 import io.github.bancott.deepport.ui.web.WebScreen
 import io.github.bancott.deepport.ui.web.openInBrowserTab
 import io.github.bancott.deepport.ui.settings.AboutScreen
@@ -88,6 +94,7 @@ import io.github.bancott.deepport.ui.settings.VoiceToneDialog
 import io.github.bancott.deepport.ui.share.ShareCard
 import io.github.bancott.deepport.ui.theme.DeepSeekTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -244,6 +251,28 @@ private fun App(isDark: Boolean) {
     var drawer by remember { mutableStateOf(DrawerUiState()) }
     // 抽屉内的搜索展开层：不换页，只把抽屉原地展开到全屏
     var drawerSearchOpen by remember { mutableStateOf(false) }
+    // 搜索模式：点开搜索结果后仍保留搜索词与结果；重新拉出侧边栏时继续显示搜索界面，
+    // 只有退出搜索才恢复历史会话列表。
+    var searchMode by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchHits by remember {
+        mutableStateOf<List<io.github.bancott.deepport.ui.chat.SearchHit>>(emptyList())
+    }
+    fun updateSearchQuery(next: String) {
+        if (next != searchQuery) {
+            searchQuery = next
+            searchHits = emptyList()
+        }
+    }
+    fun closeSearch() {
+        drawerSearchOpen = false
+        searchMode = false
+    }
+    fun openSearchResult(id: String) {
+        vm.open(id)
+        drawerSearchOpen = false
+        setDrawerOpen(false)
+    }
     var renameTarget by remember { mutableStateOf<ConversationUi?>(null) }
     var deleteTarget by remember { mutableStateOf<ConversationUi?>(null) }
     var showAppearance by remember { mutableStateOf(false) }
@@ -317,6 +346,23 @@ private fun App(isDark: Boolean) {
         )
     }
     var webTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // 长截图预览卡片覆盖时关掉抽屉手势（与搜索层同一套开关）
+    var shareOverlayOpen by remember { mutableStateOf(false) }
+    var codeViewerPayload by remember { mutableStateOf<io.github.bancott.deepport.ui.chat.CodeViewerPayload?>(null) }
+    var codeViewerOpen by remember { mutableStateOf(false) }
+    val codeChatSlide by animateFloatAsState(
+        targetValue = if (codeViewerOpen) 1f else 0f,
+        animationSpec = tween(250),
+        label = "codeChatSlide",
+    )
+    val codeChatAlpha by animateFloatAsState(
+        targetValue = if (codeViewerOpen) 0f else 1f,
+        animationSpec = tween(if (codeViewerOpen) 100 else 200),
+        label = "codeChatAlpha",
+    )
+    val codePageWidthPx = with(LocalDensity.current) {
+        LocalConfiguration.current.screenWidthDp.dp.toPx()
+    }
     var showCamera by remember { mutableStateOf(false) }
     var showVoiceTone by remember { mutableStateOf(false) }
 
@@ -355,6 +401,27 @@ private fun App(isDark: Boolean) {
     val pickFile = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let { importAttachment(it) } }
+    // 通话页要连续收音；进入前先确保拿到麦克风权限。
+    val callMicPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            setDrawerOpen(false)
+            vm.startCall()
+        } else {
+            Toast.makeText(context, "需要麦克风权限才能打电话", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val startCallWithPermission: () -> Unit = {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            setDrawerOpen(false)
+            vm.startCall()
+        } else {
+            callMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
     // 自定义字体：支持一次选多个，逐个拷进私有目录后追加到字体列表
     val pickFont = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments(),
@@ -467,6 +534,22 @@ private fun App(isDark: Boolean) {
     // 启动时先备好列表，抽屉打开就能直接出内容，不用等一次查询
     LaunchedEffect(Unit) { refreshDrawer() }
 
+    // 搜索输入防抖 + 后台查询；结果保存在外层，切到会话后再拉出侧边栏仍能直接显示
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isBlank()) {
+            searchHits = emptyList()
+            return@LaunchedEffect
+        }
+        delay(140)
+        searchHits = withContext(Dispatchers.IO) {
+            runCatching { vm.search(searchQuery) }.getOrDefault(emptyList())
+        }
+    }
+    // 搜索模式下重新拉出侧边栏（右滑或点菜单）：显示搜索界面而不是历史会话
+    LaunchedEffect(drawerOpen, searchMode) {
+        if (drawerOpen && searchMode && !drawerSearchOpen) drawerSearchOpen = true
+    }
+
     // 返回优先级（同一个 Dispatcher 上后注册的先响应）：网页 → 上一页 → 关抽屉 → 系统退出。
     // 网页层必须单独兜住，否则它会跳过设置直接落在会话页，再按一次就退出了。
     // 跟官方 2.8.0 录屏一致：拖拽期不做页面缩小预览（页面纹丝不动，只有系统返回把手），
@@ -554,26 +637,6 @@ private fun App(isDark: Boolean) {
         if (drawerOpen) refreshDrawer()
     }
 
-    // WebView 页面（协议 / 帮助）
-    webTarget?.let { (url, title) ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-        ) {
-            WebScreen(
-                url = url,
-                title = title,
-                onBack = { webTarget = null },
-                onUserInfo = { n, a ->
-                    vm.updateUserInfo(n, a)
-                    refreshDrawer()
-                },
-            )
-        }
-        return
-    }
-
     // 应用内相机：拍完把临时文件导入附件，回到会话页
     if (showCamera) {
         CameraScreen(
@@ -601,6 +664,11 @@ private fun App(isDark: Boolean) {
     ) {
     AnimatedContent(
         targetState = screen,
+        modifier = Modifier.graphicsLayer {
+            // 和 App 其它页面一样：新页面打开时主页面左移/淡出，返回时从左滑回/淡入
+            translationX = -codeChatSlide * codePageWidthPx / 12f
+            alpha = codeChatAlpha
+        },
         transitionSpec = {
             val enteringSearch = targetState == Screen.Search && initialState == Screen.Chat
             val leavingSearch = initialState == Screen.Search && targetState == Screen.Chat
@@ -779,8 +847,8 @@ private fun App(isDark: Boolean) {
             settleSignal = drawerSettleSignal,
             settleTarget = drawerSettleTarget,
             cancelAnimationSignal = drawerCancelAnimSignal,
-            // 搜索层盖在上面时关掉抽屉手势，避免滑动穿透改 progress
-            gesturesEnabled = !drawerSearchOpen,
+            // 搜索层 / 长截图预览盖在上面时关掉抽屉手势，避免滑动穿透改 progress
+            gesturesEnabled = !drawerSearchOpen && !shareOverlayOpen && !chat.call.active,
             drawer = { modifier ->
                 if (dshMode) {
                     DshDrawer(
@@ -796,12 +864,34 @@ private fun App(isDark: Boolean) {
                             setDrawerOpen(false)
                             navPush(Screen.Settings)
                         },
+                        onRemoteClick = {
+                            setDrawerOpen(false)
+                            dshMode = false
+                        },
+                    )
+                } else if (searchMode) {
+                    // 搜索模式下的侧边栏内容就是搜索界面：右滑跟手时看到的就是搜索页，
+                    // 松手打开后外层 SearchOverlay 再把它从抽屉宽度展开到全屏。
+                    SearchOverlay(
+                        visible = true,
+                        query = searchQuery,
+                        onQueryChange = { updateSearchQuery(it) },
+                        hits = searchHits,
+                        onClose = { closeSearch() },
+                        onOpenConversation = { id -> openSearchResult(id) },
+                        modifier = modifier,
+                        inDrawer = true,
                     )
                 } else {
                 ConversationDrawer(
                     state = drawer,
                     modifier = modifier,
-                    onSearchClick = { drawerSearchOpen = true },
+                    onSearchClick = {
+                        searchMode = true
+                        searchQuery = ""
+                        searchHits = emptyList()
+                        drawerSearchOpen = true
+                    },
                     onConversationClick = { conversation ->
                         vm.open(conversation.id)
                         setDrawerOpen(false)
@@ -841,10 +931,37 @@ private fun App(isDark: Boolean) {
                         setDrawerOpen(false)
                         navPush(Screen.Settings)
                     },
+                    onRemoteClick = {
+                        setDrawerOpen(false)
+                        dshMode = true
+                    },
                 )
                 }
             },
         ) {
+            if (chat.call.active) {
+                CallScreen(
+                    title = chat.title,
+                    call = chat.call,
+                    messages = chat.messages,
+                    sessionTokens = chat.sessionTokens,
+                    isGenerating = chat.isGenerating,
+                    voiceTone = store.ttsVoice,
+                    smartSearch = chat.input.smartSearch,
+                    isDarkTheme = isDark,
+                    onHangup = { vm.endCall() },
+                    onToggleMute = { vm.toggleCallMuted() },
+                    onToggleCaptions = { vm.toggleCallCaptions() },
+                    onInterrupt = { vm.interruptCall() },
+                    onSmartSearchChange = { vm.setSmartSearch(it) },
+                    onVoiceToneChange = { store.updateTtsVoice(it) },
+                    onOpenLink = { url -> webTarget = url to "" },
+                    onOpenCodeViewer = { lang, code, html ->
+                        codeViewerPayload = io.github.bancott.deepport.ui.chat.CodeViewerPayload(lang, code, html)
+                        codeViewerOpen = true
+                    },
+                )
+            } else {
             ChatScreen(
                 state = chat,
                 onOpenLink = { url -> webTarget = url to "" },
@@ -861,8 +978,8 @@ private fun App(isDark: Boolean) {
                     }
                 },
                 onToggleSpeechOutput = { vm.toggleSpeechOutput() },
-                onToggleDsh = { dshMode = !dshMode },
                 onOpenModelSettings = { navPush(Screen.Model) },
+                onStartCall = startCallWithPermission,
                 dshMode = dshMode,
                 dshSelected = dshSession,
                 dshNewChatTick = dshNewChatTick,
@@ -957,35 +1074,68 @@ private fun App(isDark: Boolean) {
                         }.start()
                     }
                 },
+                onOverlayGesturesBlocked = { shareOverlayOpen = it },
+                onOpenCodeViewer = { lang, code, html ->
+                    codeViewerPayload = io.github.bancott.deepport.ui.chat.CodeViewerPayload(lang, code, html)
+                    codeViewerOpen = true
+                },
+                webPageOpen = webTarget != null,
             )
+            }
         }
 
             // 抽屉内搜索层：从抽屉宽度连续展开到全屏，不换页
             SearchOverlay(
                 visible = drawerSearchOpen,
-                onClose = { drawerSearchOpen = false },
-                search = { vm.search(it) },
-                onOpenConversation = { id ->
-                    vm.open(id)
-                    drawerSearchOpen = false
-                    setDrawerOpen(false)
+                query = searchQuery,
+                onQueryChange = { updateSearchQuery(it) },
+                hits = searchHits,
+                onClose = { closeSearch() },
+                onOpenConversation = { id -> openSearchResult(id) },
+            )
+        }
+    }
+    }
+    // 新页面盖在聊天页上方：聊天页不销毁，返回时滚动位置/消息状态原样保留。
+    AnimatedContent(
+        targetState = codeViewerOpen,
+        transitionSpec = {
+            if (targetState) {
+                (slideInHorizontally(tween(250)) { w -> w / 12 } + fadeIn(tween(200))) togetherWith
+                    fadeOut(tween(80))
+            } else {
+                fadeIn(tween(80)) togetherWith
+                    (slideOutHorizontally(tween(250)) { w -> w / 12 } + fadeOut(tween(100)))
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+        label = "codeViewerOverlay",
+    ) { open ->
+        if (open) {
+            io.github.bancott.deepport.ui.chat.CodeViewerScreen(
+                payload = codeViewerPayload,
+                onBack = { codeViewerOpen = false },
+            )
+        }
+    }
+
+    // WebView 页面盖在上一层之上：不销毁下层，返回时保留消息滚动位置和来源卡片
+    webTarget?.let { (url, title) ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            WebScreen(
+                url = url,
+                title = title,
+                onBack = { webTarget = null },
+                onUserInfo = { n, a ->
+                    vm.updateUserInfo(n, a)
+                    refreshDrawer()
                 },
             )
         }
     }
     }
-    }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-

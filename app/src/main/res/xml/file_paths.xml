@@ -2,4 +2,6 @@
 <paths>
     <!-- 分享卡片写到 cache/share，只暴露这一层 -->
     <cache-path name="share" path="share/" />
+    <!-- 长截图预览写到 cache/share-img，分享按钮要走 FileProvider，必须单独暴露 -->
+    <cache-path name="share-img" path="share-img/" />
 </paths>

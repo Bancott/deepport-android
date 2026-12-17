@@ -1,4 +1,4 @@
-﻿package io.github.bancott.deepport.data
+package io.github.bancott.deepport.data
 
 import io.github.bancott.deepport.ui.chat.SourceItem
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +34,12 @@ data class ApiMessage(
 sealed interface ApiEvent {
     data class Thinking(val delta: String) : ApiEvent
     data class Text(val delta: String) : ApiEvent
+    /** 正文引用角标：index 是来源在本次回答 sources 列表里的 1-based 序号 */
+    data class Citation(
+        val index: Int,
+        val url: String,
+        val title: String,
+    ) : ApiEvent
     data class Sources(val items: List<SourceItem>) : ApiEvent
     /**
      * 服务端工具调用开始（对齐官方 chat-demo 的 server_tool_use）：
@@ -327,16 +333,23 @@ class DeepSeekApi {
                         val url = citation?.optString("url").orEmpty()
                         if (url.isNotBlank()) {
                             val existing = sources[url]
+                            val title = citation?.optString("title").orEmpty()
+                                .ifBlank { existing?.title ?: url }
                             sources[url] = SourceItem(
-                                title = citation?.optString("title").orEmpty()
-                                    .ifBlank { existing?.title ?: url },
+                                title = title,
                                 url = url,
                                 snippet = existing?.snippet?.takeIf { it.isNotBlank() }
                                     ?: citation?.optString("cited_text").orEmpty(),
                                 siteIcon = existing?.siteIcon.orEmpty(),
                             )
+                            ApiEvent.Citation(
+                                index = sources.keys.indexOf(url) + 1,
+                                url = url,
+                                title = title,
+                            )
+                        } else {
+                            null
                         }
-                        null
                     }
 
                     else -> null

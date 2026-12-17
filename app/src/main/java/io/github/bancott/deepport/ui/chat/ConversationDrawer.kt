@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.animation.AnimatedContent
@@ -127,6 +128,7 @@ fun ConversationDrawer(
     onPinSelected: () -> Unit = {},
     onDeleteSelected: () -> Unit = {},
     onFooterClick: () -> Unit = {},
+    onRemoteClick: () -> Unit = {},
 ) {
     val colors = DsTheme.colors
     Surface(
@@ -211,7 +213,12 @@ fun ConversationDrawer(
                         onDelete = onDeleteSelected,
                     )
                 } else {
-                    DrawerFooter(name = state.userName, avatarUrl = state.avatarUrl, onClick = onFooterClick)
+                    DrawerFooter(
+                        name = state.userName,
+                        avatarUrl = state.avatarUrl,
+                        onClick = onFooterClick,
+                        onRemoteClick = onRemoteClick,
+                    )
                 }
             }
         }
@@ -228,7 +235,7 @@ fun ConversationDrawer(
  */
 private val SearchEnd = 26.dp
 private val RowEnd = 20.dp
-private val FooterDotsEnd = 28.dp
+private val FooterRemoteWidth = 56.dp
 private val TuneEnd = 33.dp
 
 /**
@@ -499,10 +506,20 @@ private fun ConversationList(
     LaunchedEffect(groups) { listState.scrollToItem(0) }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         groups.forEach { group ->
-            item(key = "h-${group.label}") {
+            stickyHeader(key = "h-${group.label}") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        // 吸顶日期标题：上沿不透明，底部渐隐露出下面的会话，避免硬边
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0f to colors.drawerSurface,
+                                    0.86f to colors.drawerSurface,
+                                    1f to Color.Transparent,
+                                ),
+                            ),
+                        )
                         // 行高锁死：分组头右侧那个 20dp 多选图标在不在，都不能改变这一行的高度。
                         // 之前是 !multiSelect 时直接不组合图标，内容高度从 20dp 掉到文字高度，
                         // 「今天」以下的整片列表会跟着上移 4dp —— 这才是"字体上移"的真凶。
@@ -913,32 +930,63 @@ private fun MultiSelectBar(
 }
 
 @Composable
-internal fun DrawerFooter(name: String, avatarUrl: String, onClick: () -> Unit) {
+internal fun DrawerFooter(
+    name: String,
+    avatarUrl: String,
+    onClick: () -> Unit,
+    onRemoteClick: () -> Unit = {},
+    remoteActive: Boolean = false,
+) {
     val colors = DsTheme.colors
     val loggedIn = avatarUrl.isNotBlank() || name.isNotBlank()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .clickable(role = Role.Button, onClickLabel = "进入设置", onClick = onClick)
-            .padding(start = 16.dp, end = FooterDotsEnd),
+            .height(FooterSlotHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        UserAvatar(
-            userName = name,
-            avatarUrl = avatarUrl,
-            size = 40.dp,
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = if (!loggedIn) "未登录" else name.ifBlank { "已登录" },
-            style = DsText.label,
-            color = if (loggedIn) colors.textPrimary else colors.textTertiary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        ThreeDots(color = colors.textSecondary)
+        // 左块：头像 + 名字，仍然进入设置
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clickable(role = Role.Button, onClickLabel = "进入设置", onClick = onClick)
+                .padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            UserAvatar(
+                userName = name,
+                avatarUrl = avatarUrl,
+                size = 40.dp,
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = if (!loggedIn) "未登录" else name.ifBlank { "已登录" },
+                style = DsText.label,
+                color = if (loggedIn) colors.textPrimary else colors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        // 右块：原来的三点位置改成远程连接按钮，矩形触发区
+        Box(
+            modifier = Modifier
+                .width(FooterRemoteWidth)
+                .fillMaxHeight()
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (remoteActive) "退出 DSH 远程" else "切换到 DSH 远程",
+                    onClick = onRemoteClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            SvgIcon(
+                R.drawable.dsh_remote_connect,
+                tint = if (remoteActive) colors.primary else colors.textSecondary,
+                size = 22.dp,
+            )
+        }
     }
 }
 

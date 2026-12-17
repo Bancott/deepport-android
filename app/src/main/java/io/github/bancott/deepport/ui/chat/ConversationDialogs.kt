@@ -263,7 +263,7 @@ fun ConfirmDialog(
 }
 
 @Composable
-private fun DialogTextButton(
+internal fun DialogTextButton(
     text: String,
     color: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,

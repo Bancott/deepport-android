@@ -11,6 +11,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.delay
@@ -86,6 +90,7 @@ import io.github.bancott.deepport.ui.common.SpeakerWaveGlyph
 import io.github.bancott.deepport.ui.theme.DeepSeekTheme
 import io.github.bancott.deepport.data.dsh.remote.DshConversationConfig
 import io.github.bancott.deepport.ui.theme.DsDimen
+import io.github.bancott.deepport.ui.share.ShareCard
 import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
 
@@ -107,8 +112,9 @@ fun ChatScreen(
     drawerOpen: Boolean = false,
     onNewChatClick: () -> Unit = {},
     onToggleSpeechOutput: () -> Unit = {},
-    onToggleDsh: () -> Unit = {},
     onOpenModelSettings: () -> Unit = {},
+    /** 电话图标：进入当前会话的语音通话页 */
+    onStartCall: () -> Unit = {},
     dshMode: Boolean = false,
     dshSelected: io.github.bancott.deepport.data.dsh.remote.DshRepository.Session? = null,
     dshNewChatTick: Int = 0,
@@ -157,6 +163,12 @@ fun ChatScreen(
     onBranchPrev: (MessageUi) -> Unit = {},
     onBranchNext: (MessageUi) -> Unit = {},
     onCancelEdit: () -> Unit = {},
+    /** 长截图预览卡片盖住会话页时通知外层关掉抽屉手势，避免横滑穿透 */
+    onOverlayGesturesBlocked: (Boolean) -> Unit = {},
+    /** 代码块放大：交给宿主打开独立的新页面 */
+    onOpenCodeViewer: (String, String, String) -> Unit = { _, _, _ -> },
+    /** 内置网页当前盖在会话页上方：暂时收起来源卡片，返回时原样恢复 */
+    webPageOpen: Boolean = false,
 ) {
     val colors = DsTheme.colors
     val focusManager = LocalFocusManager.current
@@ -181,7 +193,7 @@ fun ChatScreen(
     var scrollToTopTick by remember { mutableIntStateOf(0) }
     // 附件面板：点「+」展开，键盘弹起 / 发出消息后自动收起
     var attachOpen by remember { mutableStateOf(false) }
-    var sourcesSheet by remember { mutableStateOf<List<SourceItem>?>(null) }
+    var sourcesSheet by remember { mutableStateOf<List<NumberedSource>?>(null) }
     // 用户消息长按菜单：消息 + 长按点在消息区里的位置（CSS px）
     var userMenu by remember { mutableStateOf<Pair<MessageUi, Offset>?>(null) }
     var usageTarget by remember { mutableStateOf<MessageUi?>(null) }
@@ -196,6 +208,24 @@ fun ChatScreen(
     var dshWorkspace by remember { mutableStateOf("选择工作区") }
     var dshPreset by remember { mutableStateOf("标准模式") }
     var showPermissionMenu by remember { mutableStateOf(false) }
+    // 分享：选择模式 / 生成图片
+    var shareMode by remember { mutableStateOf(false) }
+    var shareCount by remember { mutableIntStateOf(0) }
+    var shareTotal by remember { mutableIntStateOf(0) }
+    var shareSelectAll by remember { mutableStateOf(false) }
+    var shareSelectAllTick by remember { mutableIntStateOf(0) }
+    var shareBuildTick by remember { mutableIntStateOf(0) }
+    var shareAutoShare by remember { mutableStateOf(false) }
+    var sharePreviewHtml by remember { mutableStateOf<String?>(null) }
+    var shareGenerating by remember { mutableStateOf(false) }
+    var shareGeneratedFile by remember { mutableStateOf<java.io.File?>(null) }
+    var shareCaptureTick by remember { mutableIntStateOf(0) }
+    // 预览卡片是独立 Sheet：这期间把外层抽屉手势关掉，横滑只留给卡片自己
+    val previewBlocking = shareGeneratedFile != null
+    LaunchedEffect(previewBlocking) { onOverlayGesturesBlocked(previewBlocking) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { onOverlayGesturesBlocked(false) }
+    }
     var dshPlayKey by remember { mutableIntStateOf(0) }
     var dshCurrent by remember { mutableStateOf(dshSelected) }
     // 进设置等页面会让 ChatScreen 离开组合、remember 全部丢失，返回时就会重新拉取 → 看起来像刷新。
@@ -304,6 +334,12 @@ fun ChatScreen(
         lastImePx = imeBottomPx
     }
     LaunchedEffect(state.messages.size) { attachOpen = false }
+    LaunchedEffect(shareMode) {
+        if (shareMode) {
+            attachOpen = false
+            focusManager.clearFocus()
+        }
+    }
     // 向右滑出历史会话（或点菜单键）时，如果输入栏正被键盘/附件面板顶着，一并收起
     LaunchedEffect(drawerOpen) {
         if (drawerOpen) {
@@ -865,7 +901,8 @@ fun ChatScreen(
             DeepSeekTopBar(
                 title = if (dshMode) (dshCurrent?.title ?: "DSH 远程") else state.title,
                 titleMarquee = dshMode,
-                onMenuClick = onMenuClick,
+                // 多选态顶栏不该响应侧边栏按钮
+                onMenuClick = { if (!shareMode) onMenuClick() },
                 menuDescription = menuDescription,
                 onTitleDoubleTap = { scrollToTopTick++ },
             ) {
@@ -873,69 +910,52 @@ fun ChatScreen(
                 // 空闲时仍是官方三态喇叭图标。
                 val reading = state.readingState != ReadAloudState.Idle
                 val speechOn = state.isSpeechOutputOn
-                val dshTint by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (dshMode) colors.primary else colors.textPrimary,
-                    animationSpec = androidx.compose.animation.core.tween(200),
-                    label = "dshTint",
-                )
-                val dshShift by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = if (dshMode) 48.dp else 0.dp,
-                    animationSpec = androidx.compose.animation.core.tween(240),
-                    label = "dshShift",
-                )
-                CircleIconButton(
-                    contentDescription = "切换到 DSH 远程",
-                    onClick = onToggleDsh,
-                    modifier = Modifier
-                        .offset(x = dshShift)
-                        .zIndex(if (dshMode) 2f else 0f)
-                        .onGloballyPositioned {
+                if (!dshMode) {
+                    // 电话图标：进入当前会话的语音通话页
+                    CircleIconButton(
+                        contentDescription = "打电话",
+                        onClick = {
+                            if (attachOpen) attachOpen = false
+                            focusManager.clearFocus()
+                            onStartCall()
                         },
-                ) {
-                    SvgIcon(R.drawable.dsh_remote_connect, tint = dshTint, size = 22.dp)
-                }
-                Spacer(Modifier.width(8.dp))
-                val speakerAlpha by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (dshMode) 0f else 1f,
-                    animationSpec = androidx.compose.animation.core.tween(180),
-                    label = "speakerAlpha",
-                )
-                Box(
-                    Modifier
-                        .width(40.dp)
-                        .alpha(speakerAlpha),
-                ) {
-                CircleIconButton(
-                    contentDescription = if (speechOn) "关闭自动朗读" else "开启自动朗读",
-                    ripple = false,
-                    enabled = !dshMode,
-                    modifier = Modifier.onGloballyPositioned {
-                    },
-                    onClick = {
-                        if (reading) {
-                            // 朗读中：一次点击就停，而不是先切开关
-                            onStopSpeaking()
-                        } else {
-                            onToggleSpeechOutput()
-                            toastText = if (speechOn) "已关闭自动朗读" else "已开启自动朗读"
-                        }
-                    },
-                ) {
-                    if (reading) {
-                        SpeakerWaveGlyph(color = colors.primary, iconSize = 24.dp)
-                    } else {
-                        // 官方图标：关闭 = mute 位图（自带斜线），开启 = play 位图；动效暂时不做
-                        SpeakerGlyph(
-                            color = colors.textPrimary,
-                            muted = !speechOn,
-                            reading = false,
-                            iconSize = 24.dp,
+                    ) {
+                        SvgIcon(
+                            R.drawable.ic_phone_outline_24,
+                            tint = colors.textPrimary,
+                            size = 24.dp,
                         )
                     }
+                    Spacer(Modifier.width(8.dp))
+                    CircleIconButton(
+                        contentDescription = if (speechOn) "关闭自动朗读" else "开启自动朗读",
+                        ripple = false,
+                        modifier = Modifier.onGloballyPositioned {
+                        },
+                        onClick = {
+                            if (reading) {
+                                // 朗读中：一次点击就停，而不是先切开关
+                                onStopSpeaking()
+                            } else {
+                                onToggleSpeechOutput()
+                                toastText = if (speechOn) "已关闭自动朗读" else "已开启自动朗读"
+                            }
+                        },
+                    ) {
+                        if (reading) {
+                            SpeakerWaveGlyph(color = colors.primary, iconSize = 24.dp)
+                        } else {
+                            // 官方图标：关闭 = mute 位图（自带斜线），开启 = play 位图；动效暂时不做
+                            SpeakerGlyph(
+                                color = colors.textPrimary,
+                                muted = !speechOn,
+                                reading = false,
+                                iconSize = 24.dp,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
                 }
-                }
-
-                Spacer(Modifier.width(8.dp))
                 CircleIconButton(
                     contentDescription = "新建对话",
                     onClick = {
@@ -945,6 +965,7 @@ fun ChatScreen(
                     NewChatGlyph(colors.textPrimary, iconSize = 24.dp)
                 }
             }
+
 
             Box(
                 modifier = Modifier
@@ -1095,7 +1116,34 @@ fun ChatScreen(
                         onSpeakSelection = { _, _ -> },
                         generating = dshSending,
                         scrollToTopTick = scrollToTopTick,
-                        onMessageAction = { m, action -> if (action == "usage") dshUsageTarget = m },
+                        shareMode = shareMode,
+                        shareSelectAllTick = shareSelectAllTick,
+                        shareSelectAllValue = shareSelectAll,
+                        onShareSelection = { c, t -> shareCount = c; shareTotal = t },
+                        captureTick = shareCaptureTick,
+                        onOpenCodeViewer = onOpenCodeViewer,
+                        onCaptureDone = { file ->
+                            shareGenerating = false
+                            if (file == null) {
+                                toastText = "长图生成失败"
+                            } else if (shareAutoShare) {
+                                ShareCard.share(context, listOf(file))
+                                shareMode = false
+                                shareAutoShare = false
+                            } else {
+                                shareMode = false
+                                shareGeneratedFile = file
+                            }
+                        },
+                        onMessageAction = { m, action ->
+                            when (action) {
+                                "usage" -> dshUsageTarget = m
+                                "share" -> {
+                                    shareSelectAll = false
+                                    shareMode = true
+                                }
+                            }
+                        },
                         onUserMessageMenu = { _, _, _ -> },
                     )
                     dshUsageTarget?.let { target ->
@@ -1183,21 +1231,52 @@ fun ChatScreen(
                         generating = state.isGenerating,
                         scrollToTopTick = scrollToTopTick,
                         conversationKey = "chat-" + (state.messages.firstOrNull()?.id ?: "new"),
+                        shareMode = shareMode,
+                        shareSelectAllTick = shareSelectAllTick,
+                        shareSelectAllValue = shareSelectAll,
+                        onShareSelection = { c, t -> shareCount = c; shareTotal = t },
+                        captureTick = shareCaptureTick,
+                        onOpenCodeViewer = onOpenCodeViewer,
+                        onCaptureDone = { file ->
+                            shareGenerating = false
+                            if (file == null) {
+                                toastText = "长图生成失败"
+                            } else if (shareAutoShare) {
+                                ShareCard.share(context, listOf(file))
+                                shareMode = false
+                                shareAutoShare = false
+                            } else {
+                                shareMode = false
+                                shareGeneratedFile = file
+                            }
+                        },
                         onMessageAction = { m, action ->
-                            when (action) {
-                                "continue" -> onContinueMessage(m)
-                                "copy" -> onCopyMessage(m)
-                                "speak" -> onSpeakMessage(m)
-                                "share" -> onShareMessage(m)
-                                "regenerate" -> onRegenerate(m)
-                                "retry" -> onRetryMessage(m)
-                                "branch-prev" -> onBranchPrev(m)
-                                "branch-next" -> onBranchNext(m)
-                                "reasoning" -> onToggleReasoning(m)
-                                // 回答下方的「N 个网页」：打开原生来源列表
-                                "sources" -> sourcesSheet = m.sources
-                                "usage" -> usageTarget = m
-                                "settings" -> onOpenModelSettings()
+                            if (action.startsWith("citation:")) {
+                                // 正文引用：不直接进网页，先弹出这组相邻引用对应的来源卡片
+                                val numbers = action.removePrefix("citation:")
+                                    .split(',')
+                                    .mapNotNull { it.trim().toIntOrNull() }
+                                    .distinct()
+                                sourcesSheet = numberedSources(m, numbers)
+                            } else {
+                                when (action) {
+                                    "continue" -> onContinueMessage(m)
+                                    "copy" -> onCopyMessage(m)
+                                    "speak" -> onSpeakMessage(m)
+                                    "share" -> {
+                                        shareSelectAll = false
+                                        shareMode = true
+                                    }
+                                    "regenerate" -> onRegenerate(m)
+                                    "retry" -> onRetryMessage(m)
+                                    "branch-prev" -> onBranchPrev(m)
+                                    "branch-next" -> onBranchNext(m)
+                                    "reasoning" -> onToggleReasoning(m)
+                                    // 回答下方的「N 个网页」：打开原生来源列表（全部来源）
+                                    "sources" -> sourcesSheet = numberedSources(m, null)
+                                    "usage" -> usageTarget = m
+                                    "settings" -> onOpenModelSettings()
+                                }
                             }
                         },
                         onUserMessageMenu = { m, x, y -> userMenu = m to Offset(x, y) },
@@ -1548,12 +1627,203 @@ fun ChatScreen(
             VoiceOverlay(cancel = voiceCancel, levels = voiceLevels)
         }
 
+        // 分享选择模式：左上全选，底部操作面板（生成图片 / 更多分享）
+        if (shareMode) {
+            Box(Modifier.fillMaxSize().zIndex(15f)) {
+                Row(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .height(56.dp)
+                        .background(colors.bg)
+                        // 整条顶栏吞掉点击：多选态下误点左侧不该穿透去开侧边栏
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { }
+                        // 实测：消息勾选圈左边缘在 34dp（102px/密度3），这里必须一致
+                        .padding(start = 34.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(if (shareSelectAll) colors.primary else Color.Transparent)
+                            .border(1.5.dp, if (shareSelectAll) colors.primary else colors.textTertiary, CircleShape)
+                            .clickable {
+                                shareSelectAll = !shareSelectAll
+                                shareSelectAllTick++
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (shareSelectAll) {
+                            SvgIcon(R.drawable.ic_checked_filled_16, tint = Color.White, size = 15.dp)
+                        }
+                    }
+                    Text(
+                        "全选",
+                        color = colors.textPrimary,
+                        style = DsText.label.copy(fontSize = 16.sp),
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        // 背景先铺（含导航条区域），再让位，颜色连续不断裂
+                        .background(
+                            colors.dialog,
+                            RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                        )
+                        .navigationBarsPadding()
+                        .padding(top = 14.dp, bottom = 16.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth()) {
+                        Text(
+                            "已选 " + shareCount + " 条",
+                            style = DsText.label.copy(fontSize = 16.sp),
+                            color = colors.textPrimary,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                        Box(
+                            Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 14.dp)
+                                .size(32.dp)
+                                .clickable {
+                                    shareMode = false
+                                    shareGeneratedFile = null
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SvgIcon(R.drawable.ic_close_outline_20, tint = colors.textSecondary, size = 20.dp)
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.primary)
+                                    .clickable {
+                                        if (shareCount == 0) {
+                                            toastText = "请先选择消息"
+                                        } else {
+                                            shareAutoShare = false
+                                            shareGenerating = true
+                                            shareCaptureTick++
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (shareGenerating && !shareAutoShare) {
+                                    androidx.compose.material3.CircularProgressIndicator(
+                                        color = Color.White,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                } else {
+                                    SvgIcon(R.drawable.ic_photo_empty_outline, tint = Color.White, size = 26.dp)
+                                }
+                            }
+                            Text(
+                                "生成图片",
+                                color = colors.textSecondary,
+                                style = DsText.caption.copy(fontSize = 12.sp),
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.primaryContainer)
+                                    .clickable {
+                                        if (shareCount == 0) {
+                                            toastText = "请先选择消息"
+                                        } else {
+                                            shareAutoShare = true
+                                            shareGenerating = true
+                                            shareCaptureTick++
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (shareGenerating && shareAutoShare) {
+                                    androidx.compose.material3.CircularProgressIndicator(
+                                        color = colors.primary,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                } else {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        repeat(3) {
+                                            Box(
+                                                Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(colors.primary),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                "更多分享",
+                                color = colors.textSecondary,
+                                style = DsText.caption.copy(fontSize = 12.sp),
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (shareGenerating) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .zIndex(14f)
+                    .background(colors.bg.copy(alpha = 0.92f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("正在生成图片…", color = colors.textSecondary, style = DsText.caption.copy(fontSize = 13.sp))
+            }
+        }
+
+        shareGeneratedFile?.let { file ->
+            SharePreviewScreen(
+                file = file,
+                onClose = {
+                    shareGeneratedFile = null
+                    shareMode = false
+                    shareAutoShare = false
+                },
+                onToast = { toastText = it },
+            )
+        }
+
         toastText?.let { text ->
             // 形制按官方 toast 实测：高 50dp、圆角 15dp、白字 16sp、左右内边距 14.5dp
             val toastDark = colors.bg.luminance() < 0.5f
             val toastBg = if (toastDark) androidx.compose.ui.graphics.Color(0xFF47484A) else androidx.compose.ui.graphics.Color(0xFF333333)
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().zIndex(30f),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -1595,14 +1865,39 @@ fun ChatScreen(
             }
         }
 
-        sourcesSheet?.let { list ->
-            SourcesSheet(
-                sources = list,
-                onDismiss = { sourcesSheet = null },
-                onOpen = { url -> onOpenSource(url) },
-            )
+        if (!webPageOpen) {
+            sourcesSheet?.let { list ->
+                SourcesSheet(
+                    sources = list,
+                    onDismiss = { sourcesSheet = null },
+                    onOpen = { url -> onOpenSource(url) },
+                )
+            }
         }
     }
+}
+
+/**
+ * 打开来源卡片时用的条目：
+ * - numbers == null：回答底部「N 个网页」入口，列出全部来源；
+ * - numbers != null：正文引用入口，按引用组的原始编号取对应来源（缺失时回退到引用自身信息）。
+ */
+internal fun numberedSources(message: MessageUi, numbers: List<Int>?): List<NumberedSource> {
+    if (numbers == null) {
+        return message.sources.mapIndexed { index, item -> NumberedSource(index + 1, item) }
+    }
+    val entries = ArrayList<NumberedSource>()
+    for (number in numbers.distinct()) {
+        val source = message.sources.getOrNull(number - 1)
+            ?: message.citations.firstOrNull { it.index == number }?.let { citation ->
+                SourceItem(
+                    title = citation.title.ifBlank { citation.url },
+                    url = citation.url,
+                )
+            }
+        if (source != null) entries += NumberedSource(number, source)
+    }
+    return entries
 }
 
 @Composable

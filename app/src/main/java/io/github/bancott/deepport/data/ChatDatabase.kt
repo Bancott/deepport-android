@@ -1,4 +1,4 @@
-﻿package io.github.bancott.deepport.data
+package io.github.bancott.deepport.data
 
 import android.content.Context
 import androidx.room.Dao
@@ -58,6 +58,8 @@ data class MessageEntity(
     /** 附件 / 来源是变长结构，落成 JSON 列 */
     val attachmentsJson: String?,
     val sourcesJson: String?,
+    /** 正文网页引用角标：offset / 来源序号 / URL，JSON 数组；老数据为 null */
+    val citationsJson: String? = null,
     val errorHint: String?,
     /** 思考链要素（搜索 / 浏览网页 / 思考片段），JSON 数组；老数据为 null */
     val stepsJson: String? = null,
@@ -100,7 +102,7 @@ interface ChatDao {
 
 @Database(
     entities = [ConversationEntity::class, MessageEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class ChatDatabase : RoomDatabase() {
@@ -125,6 +127,13 @@ abstract class ChatDatabase : RoomDatabase() {
             }
         }
 
+        /** v5：消息表补正文引用角标列 */
+        private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN citationsJson TEXT")
+            }
+        }
+
         /** v3：消息表补思考链要素列 */
         private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
@@ -137,7 +146,9 @@ abstract class ChatDatabase : RoomDatabase() {
                 context.applicationContext,
                 ChatDatabase::class.java,
                 "ds_chat.db",
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also {
+                instance = it
+            }
         }
     }
 }

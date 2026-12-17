@@ -1,8 +1,9 @@
-﻿package io.github.bancott.deepport.data
+package io.github.bancott.deepport.data
 
 import android.content.Context
 import io.github.bancott.deepport.ui.chat.AttachmentUi
 import io.github.bancott.deepport.ui.chat.ChatRole
+import io.github.bancott.deepport.ui.chat.InlineCitation
 import io.github.bancott.deepport.ui.chat.MessageStatus
 import io.github.bancott.deepport.ui.chat.MessageUi
 import io.github.bancott.deepport.ui.chat.SourceItem
@@ -317,6 +318,7 @@ class ConversationStore(context: Context) {
         usageReasoning = usage?.reasoning,
         attachmentsJson = if (attachments.isEmpty()) null else attachmentsToJson(attachments).toString(),
         sourcesJson = if (sources.isEmpty()) null else sourcesToJson(sources).toString(),
+        citationsJson = if (citations.isEmpty()) null else citationsToJson(citations).toString(),
         errorHint = errorHint,
         stepsJson = if (steps.isEmpty()) null else stepsToJson(steps).toString(),
         usageOcrPages = usage?.ocrPages,
@@ -347,6 +349,9 @@ class ConversationStore(context: Context) {
             reasoningExpanded = reasoningExpanded,
             sourcesCount = sources.size,
             sources = sources,
+            citations = parseCitations(
+                citationsJson?.let { runCatching { JSONArray(it) }.getOrNull() },
+            ),
             errorHint = errorHint,
             finishReason = finishReason,
             parentId = parentId,
@@ -443,6 +448,7 @@ class ConversationStore(context: Context) {
                 attachments = parseAttachments(o.optJSONArray("attachments")),
                 sources = sources,
                 sourcesCount = sources.size,
+                citations = parseCitations(o.optJSONArray("citations")),
             )
         }
         return list
@@ -602,6 +608,41 @@ class ConversationStore(context: Context) {
                 url = url,
                 snippet = o.optString("snippet"),
                 siteIcon = o.optString("siteIcon"),
+            )
+        }
+        return list
+    }
+
+    private fun citationsToJson(list: List<InlineCitation>): JSONArray {
+        val arr = JSONArray()
+        list.forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("offset", item.offset)
+                    put("index", item.index)
+                    put("url", item.url)
+                    put("title", item.title)
+                },
+            )
+        }
+        return arr
+    }
+
+    private fun parseCitations(arr: JSONArray?): List<InlineCitation> {
+        if (arr == null) return emptyList()
+        val list = mutableListOf<InlineCitation>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val url = o.optString("url")
+            if (url.isBlank()) continue
+            val offset = o.optInt("offset", -1)
+            val index = o.optInt("index", 0)
+            if (offset < 0 || index <= 0) continue
+            list += InlineCitation(
+                offset = offset,
+                index = index,
+                url = url,
+                title = o.optString("title"),
             )
         }
         return list

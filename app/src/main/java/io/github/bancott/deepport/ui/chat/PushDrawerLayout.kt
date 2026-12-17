@@ -122,6 +122,9 @@ fun PushDrawerLayout(
         // 手机那种大 R 角：官方 20dp，这里放到 30dp；页面拖动时缩到 0.95，视觉半径约 28.5dp
         val liftedShape = remember { RoundedCornerShape(40.dp) }
 
+        androidx.compose.runtime.LaunchedEffect(gesturesEnabled) {
+            android.util.Log.d("Drawer", "compose gesturesEnabled=" + gesturesEnabled)
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()

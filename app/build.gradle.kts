@@ -21,7 +21,8 @@ android {
         checkReleaseBuilds = false
     }
     namespace = "io.github.bancott.deepport"
-    compileSdk = 35
+    compileSdk = 36
+    ndkVersion = "28.2.13676358"
 
     signingConfigs {
         if (hasReleaseSigning) {
@@ -40,6 +41,11 @@ android {
         targetSdk = 35
         versionCode = 5
         versionName = "1.3.0"
+        externalNativeBuild {
+            cmake {
+                arguments.add("-DANDROID_STL=c++_static")
+            }
+        }
     }
 
     buildFeatures {
@@ -79,6 +85,13 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 }
 
 dependencies {
@@ -95,7 +108,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material3:material3:1.4.0")
     implementation("androidx.compose.material:material-icons-extended")
 
     // chip 的形变图标：直接播放 APK 内的 Lottie（raw/think、raw/globe）
@@ -123,4 +136,3 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
 }
-

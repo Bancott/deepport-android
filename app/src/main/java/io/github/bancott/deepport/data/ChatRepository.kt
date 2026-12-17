@@ -1,4 +1,4 @@
-﻿package io.github.bancott.deepport.data
+package io.github.bancott.deepport.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -10,6 +10,12 @@ import java.io.File
 sealed interface StreamEvent {
     data class Reasoning(val delta: String) : StreamEvent
     data class Content(val delta: String) : StreamEvent
+    /** 正文引用角标事件（当前正文长度由上层记录为角标位置） */
+    data class Citation(
+        val index: Int,
+        val url: String,
+        val title: String,
+    ) : StreamEvent
     data class Usage(
         val promptTokens: Int,
         val completionTokens: Int,
@@ -72,6 +78,11 @@ class ChatRepository(
         when (event) {
             is ApiEvent.Thinking -> StreamEvent.Reasoning(event.delta)
             is ApiEvent.Text -> StreamEvent.Content(event.delta)
+            is ApiEvent.Citation -> StreamEvent.Citation(
+                index = event.index,
+                url = event.url,
+                title = event.title,
+            )
             is ApiEvent.Sources -> StreamEvent.Sources(event.items)
             is ApiEvent.ToolUse -> StreamEvent.ToolStep(
                 id = event.id,

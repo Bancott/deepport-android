@@ -46,6 +46,7 @@ fun DshDrawer(
     userName: String = "",
     avatarUrl: String = "",
     onFooterClick: () -> Unit = {},
+    onRemoteClick: () -> Unit = {},
 ) {
     val colors = DsTheme.colors
     val context = LocalContext.current
@@ -182,7 +183,13 @@ fun DshDrawer(
             }
             }
             Column(Modifier.height(FooterSlotHeight)) {
-                DrawerFooter(name = userName, avatarUrl = avatarUrl, onClick = onFooterClick)
+                DrawerFooter(
+                    name = userName,
+                    avatarUrl = avatarUrl,
+                    onClick = onFooterClick,
+                    onRemoteClick = onRemoteClick,
+                    remoteActive = true,
+                )
             }
         }
     }

@@ -30,10 +30,7 @@ import io.github.bancott.deepport.ui.common.AppText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,11 +66,15 @@ import io.github.bancott.deepport.ui.theme.DsTheme
 @Composable
 fun SearchOverlay(
     visible: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    hits: List<SearchHit>,
     onClose: () -> Unit,
-    search: (String) -> List<SearchHit>,
     onOpenConversation: (String) -> Unit,
     modifier: Modifier = Modifier,
     drawerFraction: Float = 0.825f,
+    /** 作为抽屉内容常驻显示：不加返回键、不抢焦点，视觉与展开动画的第 0 帧一致 */
+    inDrawer: Boolean = false,
 ) {
     val colors = DsTheme.colors
     val easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
@@ -83,15 +84,17 @@ fun SearchOverlay(
         label = "searchOverlayExpand",
     )
     // 收起动画跑完再退出组合
-    if (!visible && expand <= 0.001f) return
+    if (!inDrawer && !visible && expand <= 0.001f) return
+    // 抽屉里的预览不参与展开：固定按"抽屉宽度 + 收起态排版"显示完整内容
+    val contentExpand = if (inDrawer) 0f else expand
+    val revealAlpha = if (inDrawer) 1f else expand
 
-    var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(visible) {
+    LaunchedEffect(visible, inDrawer) {
+        if (inDrawer) return@LaunchedEffect
         if (visible) {
-            query = ""
             // 与展开同时起步，只留一帧余量
             kotlinx.coroutines.delay(40)
             runCatching { focus.requestFocus() }
@@ -99,25 +102,14 @@ fun SearchOverlay(
             keyboard?.hide()
         }
     }
-    BackHandler(enabled = visible) { onClose() }
-
-    // 输入防抖 + 后台线程：loadAll() 每次 runBlocking 查全表
-    val hits by produceState(emptyList<SearchHit>(), query, visible) {
-        if (!visible || query.isBlank()) {
-            value = emptyList()
-            return@produceState
-        }
-        kotlinx.coroutines.delay(140)
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { search(query) }.getOrDefault(emptyList())
-        }
-    }
+    BackHandler(enabled = visible && !inDrawer) { onClose() }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val layerWidth = maxWidth * (drawerFraction + (1f - drawerFraction) * expand)
+        val layerWidth =
+            if (inDrawer) maxWidth else maxWidth * (drawerFraction + (1f - drawerFraction) * expand)
         // 搜索框左右内边距连续插值：16→46 / 26→12
-        val startPad = (16f + 30f * expand).dp
-        val endPad = (26f - 14f * expand).dp
+        val startPad = (16f + 30f * contentExpand).dp
+        val endPad = (26f - 14f * contentExpand).dp
 
         Box(
             Modifier
@@ -128,7 +120,7 @@ fun SearchOverlay(
             Box(
                 Modifier
                     .matchParentSize()
-                    .graphicsLayer { alpha = expand }
+                    .graphicsLayer { alpha = revealAlpha }
                     .background(colors.drawerSurface),
             )
 
@@ -164,7 +156,7 @@ fun SearchOverlay(
                             Spacer(Modifier.width(8.dp))
                             BasicTextField(
                                 value = query,
-                                onValueChange = { query = it },
+                                onValueChange = onQueryChange,
                                 singleLine = true,
                                 textStyle = DsText.label.copy(color = colors.textPrimary),
                                 cursorBrush = SolidColor(colors.primary),
@@ -190,7 +182,7 @@ fun SearchOverlay(
                                 CircleIconButton(
                                     contentDescription = "清除",
                                     size = 28.dp,
-                                    onClick = { query = "" },
+                                    onClick = { onQueryChange("") },
                                 ) {
                                     SvgIcon(
                                         R.drawable.ic_close_outline_16,
@@ -202,24 +194,26 @@ fun SearchOverlay(
                         }
 
                         // ‹ 固定在 8dp 处，随展开量淡入；展开完成后正好落在输入框左侧空档里
-                        Box(
-                            Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = 8.dp)
-                                .size(32.dp)
-                                .graphicsLayer { alpha = expand * expand },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircleIconButton(
-                                contentDescription = "退出搜索",
-                                size = 32.dp,
-                                onClick = onClose,
+                        if (!inDrawer) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.CenterStart)
+                                    .padding(start = 8.dp)
+                                    .size(32.dp)
+                                    .graphicsLayer { alpha = expand * expand },
+                                contentAlignment = Alignment.Center,
                             ) {
-                                SvgIcon(
-                                    R.drawable.ic_chevron_left_outline_20,
-                                    tint = colors.textPrimary,
-                                    size = 20.dp,
-                                )
+                                CircleIconButton(
+                                    contentDescription = "退出搜索",
+                                    size = 32.dp,
+                                    onClick = onClose,
+                                ) {
+                                    SvgIcon(
+                                        R.drawable.ic_chevron_left_outline_20,
+                                        tint = colors.textPrimary,
+                                        size = 20.dp,
+                                    )
+                                }
                             }
                         }
                     }
@@ -229,7 +223,7 @@ fun SearchOverlay(
                 Box(
                     Modifier
                         .weight(1f)
-                        .graphicsLayer { alpha = expand },
+                        .graphicsLayer { alpha = revealAlpha },
                 ) {
                     when {
                         query.isBlank() -> Hint("搜索对话标题或内容")

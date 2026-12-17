@@ -1,4 +1,4 @@
-﻿package io.github.bancott.deepport.ui.chat
+package io.github.bancott.deepport.ui.chat
 
 /** 输入区两种模式：文字输入 / 按住说话 */
 enum class InputMode { Text, Voice }
@@ -86,10 +86,20 @@ data class ChatStep(
     val status: String = "done",
 )
 
+/** 正文里的网页引用角标：offset 是 text 中的位置（块尾空白之前），index 是 sources 中的 1-based 序号 */
+data class InlineCitation(
+    val offset: Int,
+    val index: Int,
+    val url: String,
+    val title: String = "",
+)
+
 data class MessageUi(
     val id: String,
     val role: ChatRole,
     val text: String = "",
+    /** 正文引用角标（不拼进 text；text 仍用于上下文、复制和朗读） */
+    val citations: List<InlineCitation> = emptyList(),
     val reasoning: String = "",
     val status: MessageStatus = MessageStatus.Completed,
     val usage: TokenUsage? = null,
@@ -167,6 +177,23 @@ data class InputUiState(
 /** 朗读状态：Idle 未朗读 / Loading 请求合成 / Playing 出声中 */
 enum class ReadAloudState { Idle, Loading, Playing }
 
+/** 通话页阶段：与官方「接通中 / 正在聆听 / 正在思考 / 说话」状态对应 */
+enum class CallPhase { Idle, Connecting, Listening, Thinking, Speaking }
+
+/** 语音通话页状态（挂在当前会话上，不另起会话） */
+data class CallUiState(
+    val active: Boolean = false,
+    val phase: CallPhase = CallPhase.Idle,
+    val muted: Boolean = false,
+    /** 接通后的计时（秒） */
+    val elapsedSeconds: Int = 0,
+    /** 是否显示「文」字字幕/会话视图 */
+    val captionsVisible: Boolean = false,
+) {
+    val connected: Boolean
+        get() = active && phase != CallPhase.Idle && phase != CallPhase.Connecting
+}
+
 /** 聊天页整体 UiState（后续接入 ViewModel 时只暴露这一个对象） */
 data class ChatUiState(
     /** 空会话时官方不显示标题，第一条消息发出后才是"新对话" */
@@ -188,6 +215,8 @@ data class ChatUiState(
     val readingState: ReadAloudState = ReadAloudState.Idle,
     /** 朗读失败提示，展示后调用 dismissSpeechError() 清掉 */
     val speechError: String? = null,
+    /** 通话页状态；active=false 时聊天页正常显示 */
+    val call: CallUiState = CallUiState(),
 ) {
     val isGenerating: Boolean
         get() = generation == GenerationState.Connecting ||

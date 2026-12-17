@@ -386,15 +386,15 @@ object ShareCard {
         .setEllipsize(if (ellipsize) TextUtils.TruncateAt.END else null)
         .build()
 
-    /** 分享多张图；单张走 ACTION_SEND，多张走 ACTION_SEND_MULTIPLE。 */
-    fun share(context: Context, files: List<File>) {
-        if (files.isEmpty()) return
+    /** 分享多张图；单张走 ACTION_SEND，多张走 ACTION_SEND_MULTIPLE。返回是否成功拉起选择器。 */
+    fun share(context: Context, files: List<File>): Boolean {
+        if (files.isEmpty()) return false
         val uris = files.mapNotNull {
             runCatching {
                 FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it)
             }.getOrNull()
         }
-        if (uris.isEmpty()) return
+        if (uris.isEmpty()) return false
         val intent = if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
@@ -407,7 +407,11 @@ object ShareCard {
             }
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(intent, "分享"))
+        if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            context.startActivity(Intent.createChooser(intent, "分享"))
+            true
+        }.getOrDefault(false)
     }
 
     /** 保存到相册，返回成功张数。 */

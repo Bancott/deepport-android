@@ -51,7 +51,7 @@
   browseWarn: '<svg viewBox="0 0 16 16" fill="none"><path d="M1.3252 3.75391C1.3252 1.99831 2.74831 0.575195 4.50391 0.575195V1.9248C3.4939 1.9248 2.6748 2.7439 2.6748 3.75391V4.58789H1.3252V3.75391Z" fill="currentColor"/><path d="M1.3252 12.2461C1.3252 14.0017 2.74831 15.4248 4.50391 15.4248V14.0752C3.4939 14.0752 2.6748 13.2561 2.6748 12.2461V11.4121H1.3252V12.2461Z" fill="currentColor"/><path d="M14.6748 3.75391C14.6748 1.99831 13.2517 0.575195 11.4961 0.575195V1.9248C12.5061 1.9248 13.3252 2.7439 13.3252 3.75391V4.58789H14.6748V3.75391Z" fill="currentColor"/><path d="M14.6748 12.2461C14.6748 14.0017 13.2517 15.4248 11.4961 15.4248V14.0752C12.5061 14.0752 13.3252 13.2561 13.3252 12.2461V11.4121H14.6748V12.2461Z" fill="currentColor"/><path d="M9.78125 0.575195V1.9248H6.21875V0.575195H9.78125Z" fill="currentColor"/><path d="M9.78125 14.0752V15.4248H6.21875V14.0752H9.78125Z" fill="currentColor"/><path d="M13.3252 6.45602H14.6748V9.4111H13.3252V6.45602Z" fill="currentColor"/><path d="M1.3252 6.45602H2.6748L2.6748 9.4111H1.3252L1.3252 6.45602Z" fill="currentColor"/><path d="M11.2421 5.05475V6.35553H4.75769V5.05475H11.2421Z" fill="currentColor"/><path d="M9.40808 8.09479V9.39557H4.75769V8.09479H9.40808Z" fill="currentColor"/></svg>',
   rightUp: '<svg class="pg-arrow" viewBox="0 0 8 16" fill="none"><path d="M6.54199 8.62824C6.54199 8.44193 6.54146 8.28829 6.53906 8.15851L1.11719 13.5814L0.728516 13.1927L0.339844 12.803L5.76172 7.38019C5.63201 7.3778 5.47812 7.37824 5.29199 7.37824H1.43555V6.27863H5.29199C5.65471 6.27863 5.97167 6.27814 6.22852 6.30597C6.49541 6.33493 6.76232 6.3998 7.00293 6.57452C7.13452 6.67013 7.25108 6.78571 7.34668 6.9173C7.52157 7.15808 7.5863 7.4256 7.61523 7.69269C7.64305 7.94948 7.64258 8.26562 7.64258 8.62824V12.4857H6.54199V8.62824Z" fill="currentColor"/></svg>',
   usage: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +'<path d="M16.3,5.62C16.301,6.12 16.01,6.613 15.457,7.046C14.904,7.48 14.109,7.84 13.151,8.091C12.193,8.341 11.107,8.473 10.001,8.473C8.895,8.473 7.808,8.341 6.85,8.091C5.892,7.841 5.096,7.48 4.543,7.047C3.99,6.613 3.698,6.121 3.698,5.62C3.698,5.119 3.99,4.627 4.543,4.193C5.096,3.759 5.892,3.399 6.85,3.148C7.808,2.898 8.895,2.766 10.001,2.766C11.107,2.766 12.193,2.898 13.151,3.149C14.109,3.399 14.904,3.759 15.457,4.193C16.01,4.627 16.301,5.119 16.3,5.62Z"/>' +'<path d="M3.7,5.594V13.974"/><path d="M16.3,5.594V13.974"/>' +'<path d="M3.7,9.805C3.7,10.636 4.364,11.432 5.545,12.02C6.727,12.607 8.329,12.937 10,12.937C11.671,12.937 13.274,12.607 14.455,12.02C15.636,11.432 16.3,10.636 16.3,9.805"/>' +'<path d="M3.7,13.974C3.7,14.838 4.364,15.668 5.545,16.279C6.727,16.89 8.329,17.234 10,17.234C11.671,17.234 13.274,16.89 14.455,16.279C15.636,15.668 16.3,14.838 16.3,13.974"/></svg>',
-    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3H6.5A2.5 2.5 0 0 0 4 5.5v6A2.5 2.5 0 0 0 6.5 14"/></svg>',
+    copy: '<i class="copy-glyph"></i>',
     // 朗读按钮两态：空闲 = 官方轮廓喇叭；朗读中换四根竖条（官方 ReadingBars 参数）。
     // 竖条高度 14→4→14、1.6s 一轮、相邻条错开 0.4s，SMIL 同时改 height/y，圆角不变形。
     speaker:
@@ -66,6 +66,8 @@
       '</svg>',
     think: '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8.00192 6.64454C8.75026 6.64454 9.35732 7.25169 9.35739 8.00001C9.35739 8.74838 8.7503 9.35548 8.00192 9.35548C7.25367 9.35533 6.64743 8.74829 6.64743 8.00001C6.6475 7.25178 7.25371 6.64468 8.00192 6.64454Z" fill="currentColor"/><path fill-rule="evenodd" clip-rule="evenodd" d="M9.97165 1.29981C11.5853 0.718916 13.271 0.642197 14.3144 1.68555C15.3577 2.72902 15.2811 4.41466 14.7002 6.02833C14.4707 6.66561 14.1504 7.32937 13.75 8.00001C14.1504 8.67062 14.4707 9.33444 14.7002 9.97169C15.2811 11.5854 15.3578 13.271 14.3144 14.3145C13.271 15.3579 11.5854 15.2811 9.97165 14.7002C9.3344 14.4708 8.67059 14.1505 7.99997 13.75C7.32933 14.1505 6.66558 14.4708 6.02829 14.7002C4.41461 15.2811 2.72899 15.3578 1.68552 14.3145C0.642155 13.271 0.71887 11.5854 1.29977 9.97169C1.52915 9.33454 1.84865 8.67049 2.24899 8.00001C1.84866 7.32953 1.52915 6.66544 1.29977 6.02833C0.718852 4.41459 0.64207 2.729 1.68552 1.68555C2.72897 0.642112 4.41456 0.718887 6.02829 1.29981C6.66541 1.52918 7.32949 1.8487 7.99997 2.24903C8.67045 1.84869 9.33451 1.52919 9.97165 1.29981ZM12.9404 9.2129C12.4391 9.893 11.8616 10.5681 11.2148 11.2149C10.568 11.8616 9.89296 12.4391 9.21286 12.9404C9.62532 13.1579 10.0271 13.338 10.4121 13.4766C11.9146 14.0174 12.9172 13.8738 13.3955 13.3955C13.8737 12.9173 14.0174 11.9146 13.4765 10.4121C13.3379 10.0271 13.1578 9.62535 12.9404 9.2129ZM3.05856 9.2129C2.84121 9.62523 2.66197 10.0272 2.52341 10.4121C1.98252 11.9146 2.12627 12.9172 2.60446 13.3955C3.08278 13.8737 4.08544 14.0174 5.58786 13.4766C5.97264 13.338 6.37389 13.1577 6.7861 12.9404C6.10624 12.4393 5.43168 11.8614 4.78513 11.2149C4.13823 10.5679 3.55992 9.89313 3.05856 9.2129ZM7.99899 3.792C7.23179 4.31419 6.45306 4.95512 5.70407 5.70411C4.95509 6.45309 4.31415 7.23184 3.79196 7.99903C4.3143 8.76666 4.95471 9.54653 5.70407 10.2959C6.45309 11.0449 7.23271 11.6848 7.99997 12.207C8.76725 11.6848 9.54683 11.0449 10.2959 10.2959C11.0449 9.54686 11.6848 8.76729 12.207 8.00001C11.6848 7.23275 11.0449 6.45312 10.2959 5.70411C9.5465 4.95475 8.76662 4.31434 7.99899 3.792ZM5.58786 2.52344C4.08533 1.98255 3.08272 2.12625 2.60446 2.6045C2.12621 3.08275 1.98252 4.08536 2.52341 5.5879C2.66189 5.97253 2.8414 6.37409 3.05856 6.78614C3.55983 6.10611 4.1384 5.43189 4.78513 4.78516C5.43186 4.13843 6.10606 3.55987 6.7861 3.0586C6.37405 2.84144 5.97249 2.66192 5.58786 2.52344ZM13.3955 2.6045C12.9172 2.12631 11.9146 1.98257 10.4121 2.52344C10.0272 2.66201 9.62519 2.84125 9.21286 3.0586C9.8931 3.55996 10.5679 4.13827 11.2148 4.78516C11.8614 5.43172 12.4392 6.10627 12.9404 6.78614C13.1577 6.37393 13.338 5.97267 13.4765 5.5879C14.0174 4.08549 13.8736 3.08281 13.3955 2.6045Z" fill="currentColor"/></svg>',
     copy16: '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6.14929 4.02032C7.11197 4.02032 7.87983 4.02016 8.49597 4.07598C9.12128 4.13269 9.65792 4.25188 10.1415 4.53106C10.7202 4.8653 11.2008 5.3459 11.535 5.92462C11.8142 6.40818 11.9334 6.94481 11.9901 7.57012C12.0459 8.18625 12.0458 8.95419 12.0458 9.9168C12.0458 10.8795 12.0459 11.6473 11.9901 12.2635C11.9334 12.8888 11.8142 13.4254 11.535 13.909C11.2008 14.4877 10.7202 14.9683 10.1415 15.3025C9.65792 15.5817 9.12128 15.7009 8.49597 15.7576C7.87984 15.8134 7.11196 15.8133 6.14929 15.8133C5.18667 15.8133 4.41874 15.8134 3.80261 15.7576C3.1773 15.7009 2.64067 15.5817 2.1571 15.3025C1.5784 14.9683 1.09778 14.4877 0.76355 13.909C0.484366 13.4254 0.365184 12.8888 0.308472 12.2635C0.252649 11.6473 0.252808 10.8795 0.252808 9.9168C0.252808 8.95418 0.252664 8.18625 0.308472 7.57012C0.365184 6.94481 0.484366 6.40818 0.76355 5.92462C1.09777 5.34589 1.57839 4.86529 2.1571 4.53106C2.64067 4.25188 3.1773 4.13269 3.80261 4.07598C4.41874 4.02017 5.18666 4.02032 6.14929 4.02032ZM6.14929 5.37774C5.16181 5.37774 4.46634 5.37761 3.92566 5.42657C3.39434 5.47472 3.07859 5.56574 2.83582 5.70587C2.4632 5.92106 2.15354 6.2307 1.93835 6.60333C1.79823 6.8461 1.70721 7.16185 1.65906 7.69317C1.6101 8.23385 1.61023 8.92933 1.61023 9.9168C1.61023 10.9043 1.61009 11.5998 1.65906 12.1404C1.70721 12.6717 1.79823 12.9875 1.93835 13.2303C2.15356 13.6029 2.46321 13.9126 2.83582 14.1277C3.07859 14.2679 3.39434 14.3589 3.92566 14.407C4.46634 14.456 5.16182 14.4559 6.14929 14.4559C7.13682 14.4559 7.83224 14.456 8.37292 14.407C8.90425 14.3589 9.21999 14.2679 9.46277 14.1277C9.83535 13.9126 10.145 13.6029 10.3602 13.2303C10.5004 12.9875 10.5914 12.6717 10.6395 12.1404C10.6885 11.5998 10.6884 10.9043 10.6884 9.9168C10.6884 8.92934 10.6885 8.23384 10.6395 7.69317C10.5914 7.16185 10.5004 6.8461 10.3602 6.60333C10.1451 6.23071 9.83536 5.92107 9.46277 5.70587C9.21999 5.56574 8.90424 5.47472 8.37292 5.42657C7.83224 5.3776 7.13682 5.37774 6.14929 5.37774ZM9.80164 0.367975C10.7638 0.367975 11.5314 0.36788 12.1473 0.423639C12.7726 0.480307 13.3093 0.598759 13.7928 0.877741C14.3717 1.21192 14.8521 1.69355 15.1864 2.27227C15.4655 2.75574 15.5857 3.29164 15.6425 3.9168C15.6983 4.53301 15.6971 5.3016 15.6971 6.26446V7.82989C15.6971 8.29264 15.6989 8.58993 15.6649 8.84844C15.4668 10.3525 14.401 11.5738 12.9833 11.9988V10.5467C13.6973 10.1903 14.2105 9.49662 14.3192 8.67169C14.3387 8.52347 14.3407 8.3358 14.3407 7.82989V6.26446C14.3407 5.27706 14.3398 4.58149 14.2909 4.04083C14.2428 3.50968 14.1526 3.19372 14.0126 2.95098C13.7974 2.57849 13.4876 2.26869 13.1151 2.05352C12.8724 1.91347 12.5564 1.82237 12.0253 1.77423C11.4847 1.72528 10.7888 1.7254 9.80164 1.7254H7.71472C6.7562 1.72558 5.92665 2.27697 5.52332 3.07891H4.07019C4.54221 1.51132 5.9932 0.368186 7.71472 0.367975H9.80164Z" fill="currentColor"/></svg>',
+    expand16: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.75H13.25V6.5"/><path d="M2.75 9.5V13.25H6.5"/><path d="M13.25 2.75L8.6 7.4"/><path d="M2.75 13.25L7.4 8.6"/></svg>',
+    back16: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.75 3.25L5 8L9.75 12.75"/></svg>',
     check16: '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M15.0498 3.92579L8.49512 12.3818C8.25774 12.6881 8.04517 12.9645 7.84668 13.1689C7.63957 13.3823 7.38732 13.5841 7.04492 13.6719C6.86373 13.7183 6.6757 13.7346 6.48926 13.7197C6.13666 13.6915 5.8528 13.5355 5.6123 13.3604C5.38201 13.1926 5.12573 12.9567 4.83984 12.6953L1.03125 9.21289L1.96875 8.1875L5.77734 11.6699C6.08684 11.9529 6.27773 12.1249 6.43066 12.2363C6.50183 12.2882 6.54699 12.3135 6.57324 12.3252C6.58525 12.3305 6.59269 12.3322 6.5957 12.333C6.59802 12.3336 6.59961 12.334 6.59961 12.334C6.63317 12.3367 6.66758 12.3335 6.7002 12.3252C6.7002 12.3252 6.70211 12.3251 6.7041 12.3242C6.70698 12.3229 6.71348 12.319 6.72461 12.3115C6.74849 12.2956 6.78843 12.2642 6.84961 12.2012C6.98138 12.0654 7.13957 11.8628 7.39648 11.5313L13.9502 3.07422L15.0498 3.92579Z" fill="currentColor"/></svg>',
     chev14: '<svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M11.8486 5.5L11.4238 5.92383L8.69727 8.65137C8.44157 8.90706 8.21562 9.13382 8.01172 9.29785C7.79912 9.46883 7.55595 9.61756 7.25 9.66602C7.08435 9.69222 6.91565 9.69222 6.75 9.66602C6.44405 9.61756 6.20088 9.46883 5.98828 9.29785C5.78438 9.13382 5.55843 8.90706 5.30273 8.65137L2.57617 5.92383L2.15137 5.5L3 4.65137L3.42383 5.07617L6.15137 7.80273C6.42595 8.07732 6.59876 8.24849 6.74023 8.3623C6.87291 8.46904 6.92272 8.47813 6.9375 8.48047C6.97895 8.48703 7.02105 8.48703 7.0625 8.48047C7.07728 8.47813 7.12709 8.46904 7.25977 8.3623C7.40124 8.24849 7.57405 8.07732 7.84863 7.80273L10.5762 5.07617L11 4.65137L11.8486 5.5Z" fill="currentColor"/></svg>',
     link14: '<svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.2131 7.12714L4.44639 5.89384L5.22393 6.67138L3.99064 7.90468C3.40952 8.4858 3.40952 9.42831 3.99064 10.0094C4.57176 10.5905 5.51428 10.5905 6.09539 10.0094L7.32868 8.77613L8.10622 9.55367L6.87293 10.787C5.86224 11.7977 4.2238 11.7976 3.2131 10.787C2.2024 9.77627 2.2024 8.13783 3.2131 7.12714Z" fill="currentColor"/><path d="M7.12707 3.21304L5.89378 4.44633L6.67132 5.22387L7.90462 3.99058C8.48574 3.40946 9.42824 3.40946 10.0094 3.99058C10.5905 4.5717 10.5905 5.51421 10.0094 6.09533L8.77607 7.32862L9.55361 8.10616L10.7869 6.87287C11.7976 5.86218 11.7976 4.22374 10.7869 3.21304C9.77621 2.20234 8.13777 2.20234 7.12707 3.21304Z" fill="currentColor"/><path d="M8.79388 5.98339L5.98341 8.79387L5.20587 8.01633L8.01634 5.20585L8.79388 5.98339Z" fill="currentColor"/></svg>',
@@ -219,6 +221,25 @@
   function reasoningHtml(m) {
     var hasSteps = !!(m.steps && m.steps.length)
     if (!m.reasoning && !hasSteps && m.status !== 'reasoning' && !m.reasoningLabel) return ''
+    // 通话模式强制关闭深度思考：不出现「已思考」标题，联网时只把搜索步骤直接展示出来。
+    if (m.callMode) {
+      if (!hasSteps) return ''
+      return (
+        '<div class="reasoning steps-only">' +
+        '<div class="reasoning-body show">' +
+        stepsHtml(m) +
+        '</div></div>'
+      )
+    }
+    // 没开深度思考但用了搜索时，也直接展示搜索步骤，避免出现「已思考（用时 1 秒）」。
+    if (!m.reasoning && hasSteps && m.status !== 'reasoning' && !m.reasoningLabel) {
+      return (
+        '<div class="reasoning steps-only">' +
+        '<div class="reasoning-body show">' +
+        stepsHtml(m) +
+        '</div></div>'
+      )
+    }
     var head =
       m.reasoningLabel
         ? m.reasoningLabel
@@ -297,6 +318,52 @@
   }
 
 
+  function moveTabInd(tabs) {
+    if (!tabs) return
+    var active = tabs.querySelector('.md-tab.active')
+    var ind = tabs.querySelector('.md-tab-ind')
+    if (!active || !ind) return
+    var tr = tabs.getBoundingClientRect()
+    var ar = active.getBoundingClientRect()
+    ind.style.width = ar.width + 'px'
+    ind.style.transform = 'translateX(' + (ar.left - tr.left) + 'px)'
+  }
+
+  function setCodeTab(pre, mode) {
+    var bar = pre.previousElementSibling
+    var wrap = pre.nextElementSibling
+    if (!bar || !wrap || !wrap.classList.contains('md-code-preview')) return
+    var preview = mode === 'preview'
+    pre.classList.toggle('previewing', preview)
+    wrap.classList.toggle('show', preview)
+    bar.querySelectorAll('.md-tab').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-mode') === mode)
+    })
+    var copyBtn = bar.querySelector('.md-code-copy')
+    if (copyBtn) copyBtn.style.display = preview ? 'none' : ''
+    if (preview && !wrap.dataset.ready) {
+      wrap.dataset.ready = '1'
+      var code = pre.querySelector('code')
+      var frame = document.createElement('iframe')
+      frame.className = 'md-code-preview-frame'
+      frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals')
+      frame.addEventListener('load', function () { frame.classList.add('loaded') })
+      frame.srcdoc = code ? code.textContent : pre.textContent
+      wrap.appendChild(frame)
+    }
+    moveTabInd(bar.querySelector('.md-code-tabs'))
+  }
+
+  function copyCode(pre, button) {
+    var code = pre.querySelector('code')
+    var text = (code ? code.textContent : pre.textContent).replace(/\n$/, '')
+    if (window.AndroidHost && window.AndroidHost.copy) window.AndroidHost.copy(text)
+    if (button) {
+      button.innerHTML = ICONS.check16
+      setTimeout(function () { button.innerHTML = ICONS.copy16 }, 1200)
+    }
+  }
+
   function decorateCodeBlocks() {
     var blocks = document.querySelectorAll('#list pre.md-code-block')
     for (var i = 0; i < blocks.length; i++) {
@@ -309,28 +376,88 @@
         var m = code.className.match(/language-([\w+#.-]+)/)
         if (m) lang = m[1]
       }
+      var isHtml = lang === 'html' || lang === 'htm'
       var bar = document.createElement('div')
       bar.className = 'md-code-bar'
-      var label = document.createElement('span')
-      label.className = 'md-code-lang'
-      label.textContent = lang || 'text'
-      var btn = document.createElement('button')
-      btn.className = 'md-code-copy'
-      btn.type = 'button'
-      btn.innerHTML = ICONS.copy16 + '<span>' + escapeHtml(L.copy) + '</span>'
-      ;(function (preEl, button) {
-        button.addEventListener('click', function () {
-          var text = preEl.innerText.replace(/\n$/, '')
-          if (window.AndroidHost && window.AndroidHost.copy) window.AndroidHost.copy(text)
-          button.innerHTML = ICONS.check16 + '<span>' + escapeHtml(L.copied) + '</span>'
-          setTimeout(function () {
-            button.innerHTML = ICONS.copy16 + '<span>' + escapeHtml(L.copy) + '</span>'
-          }, 1200)
+
+      if (isHtml) {
+        var tabs = document.createElement('div')
+        tabs.className = 'md-code-tabs'
+        tabs.innerHTML = '<span class="md-tab-ind"></span>' +
+          '<button type="button" class="md-tab active" data-mode="code">代码</button>' +
+          '<button type="button" class="md-tab" data-mode="preview">预览</button>'
+        ;(function (preEl, tabsEl) {
+          tabsEl.addEventListener('click', function (e) {
+            var b = e.target.closest && e.target.closest('.md-tab')
+            if (!b) return
+            e.preventDefault()
+            e.stopPropagation()
+            setCodeTab(preEl, b.getAttribute('data-mode'))
+          })
+        })(pre, tabs)
+        bar.appendChild(tabs)
+      } else {
+        var label = document.createElement('span')
+        label.className = 'md-code-lang'
+        label.textContent = lang || 'text'
+        bar.appendChild(label)
+      }
+
+      var spacer = document.createElement('span')
+      spacer.className = 'md-code-spacer'
+      bar.appendChild(spacer)
+
+      var copyBtn = document.createElement('button')
+      copyBtn.type = 'button'
+      copyBtn.className = 'md-code-btn md-code-copy'
+      copyBtn.setAttribute('aria-label', '复制代码')
+      copyBtn.innerHTML = ICONS.copy16
+      ;(function (preEl, btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault()
+          e.stopPropagation()
+          copyCode(preEl, btn)
         })
-      })(pre, btn)
-      bar.appendChild(label)
-      bar.appendChild(btn)
+      })(pre, copyBtn)
+      bar.appendChild(copyBtn)
+
+      var expandBtn = document.createElement('button')
+      expandBtn.type = 'button'
+      expandBtn.className = 'md-code-btn md-code-expand'
+      expandBtn.setAttribute('aria-label', '放大查看')
+      expandBtn.innerHTML = ICONS.expand16
+      ;(function (preEl) {
+        expandBtn.addEventListener('click', function (e) {
+          e.preventDefault()
+          e.stopPropagation()
+          openCodeViewer(preEl)
+        })
+      })(pre)
+      bar.appendChild(expandBtn)
+
       pre.parentNode.insertBefore(bar, pre)
+
+      var wrap = document.createElement('div')
+      wrap.className = 'md-code-preview'
+      pre.parentNode.insertBefore(wrap, pre.nextSibling)
+    }
+    requestAnimationFrame(function () {
+      document.querySelectorAll('.md-code-tabs').forEach(moveTabInd)
+    })
+  }
+
+  // ---------- 放大：交给原生新页面 ----------
+  function openCodeViewer(pre) {
+    var code = pre.querySelector('code')
+    var lang = ''
+    if (code && code.className) {
+      var m = code.className.match(/language-([\w+#.-]+)/)
+      if (m) lang = m[1]
+    }
+    var text = (code ? code.textContent : pre.textContent).replace(/\n$/, '')
+    var html = code ? code.innerHTML : pre.innerHTML
+    if (window.AndroidHost && window.AndroidHost.openCodeViewer) {
+      window.AndroidHost.openCodeViewer(lang, text, html)
     }
   }
 
@@ -429,7 +556,122 @@
     )
   }
 
-  function renderMessage(m, sessionTokens) {
+  function selCheck(id) {
+    var on = !!selectedIds[id]
+    var style =
+      'position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;' +
+      'box-sizing:border-box;border:1.5px solid ' + (on ? 'var(--link)' : 'var(--fg3,#6b6b6d)') + ';' +
+      'background:' + (on ? 'var(--link)' : 'transparent') + ';'
+    var tick = on
+      ? '<i style="position:absolute;left:9px;top:5px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);"></i>'
+      : ''
+    return (
+      '<span class="sel-check" style="' + style + '" data-action="toggle-select" ' +
+      'role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '">' + tick + '</span>'
+    )
+  }
+
+  /**
+   * 正文 Markdown + 网页引用角标。
+   * API 的 citations_delta 在文本块末尾到达，原生只记录 offset（块尾空白之前）。
+   * 这里先把私有区占位符插进 Markdown，渲染成 HTML 后再换成可点击角标；
+   * text 本身保持干净，复制、朗读和后续上下文不使用角标。
+   */
+  function renderMarkdownWithCitations(m) {
+    var text = m.text || ''
+    if (!window.DP) return escapeHtml(text)
+    var citations = m.citations || []
+    if (!citations.length) return DP.renderMarkdown(text)
+
+    var marks = []
+    var seen = {}
+    for (var i = 0; i < citations.length; i++) {
+      var c = citations[i]
+      if (!c || !c.url) continue
+      if (!/^https?:\/\//i.test(c.url)) continue
+      var num = parseInt(c.index, 10)
+      if (!(num > 0) || isNaN(num)) continue
+      var offset = parseInt(c.offset, 10)
+      if (isNaN(offset)) continue
+      if (offset < 0) continue
+      if (offset > text.length) offset = text.length
+      var key = offset + '|' + c.url
+      if (seen[key]) continue
+      seen[key] = true
+      marks.push({
+        offset: offset,
+        seq: i,
+        num: num,
+        url: c.url,
+        title: c.title || '',
+      })
+    }
+    if (!marks.length) return DP.renderMarkdown(text)
+    marks.sort(function (a, b) {
+      return (a.offset - b.offset) || (a.seq - b.seq)
+    })
+
+    // 相邻引用分组：插入点相同或中间只隔空格/制表符的角标算同一组。
+    // 例如正文里连着的 [1][10][12]，点任意一个都弹出 1/10/12 三张来源卡片。
+    var group = []
+    function flushGroup() {
+      if (!group.length) return
+      var nums = []
+      for (var gi = 0; gi < group.length; gi++) {
+        if (nums.indexOf(group[gi].num) < 0) nums.push(group[gi].num)
+      }
+      var csv = nums.join(',')
+      for (var gj = 0; gj < group.length; gj++) group[gj].groupCsv = csv
+      group = []
+    }
+    for (var g = 0; g < marks.length; g++) {
+      var curMark = marks[g]
+      if (group.length) {
+        var prevMark = group[group.length - 1]
+        var from = Math.min(prevMark.offset, text.length)
+        var to = Math.min(curMark.offset, text.length)
+        var gap = to > from ? text.slice(from, to) : ''
+        // 换行表示跨段/跨块，不并入同一组
+        if (
+          curMark.offset !== prevMark.offset &&
+          (gap.indexOf('\n') >= 0 || !/^[ \t]*$/.test(gap))
+        ) {
+          flushGroup()
+        }
+      }
+      group.push(curMark)
+    }
+    flushGroup()
+
+    var source = ''
+    var pos = 0
+    for (var j = 0; j < marks.length; j++) {
+      var at = marks[j].offset
+      if (at < pos) at = pos
+      source += text.slice(pos, at)
+      source += '\uE000' + j + '\uE001'
+      pos = at
+    }
+    source += text.slice(pos)
+
+    var html = DP.renderMarkdown(source)
+    return html.replace(/\uE000(\d+)\uE001/g, function (_, raw) {
+      var mark = marks[Number(raw)]
+      if (!mark) return ''
+      var label = mark.title
+        ? ('来源 ' + mark.num + '：' + mark.title)
+        : ('来源 ' + mark.num)
+      return (
+        '<a class="ds-markdown-cite" href="' + escapeHtml(mark.url) +
+        '" data-action="citation" data-cite-group="' +
+        escapeHtml(mark.groupCsv || String(mark.num)) +
+        '" aria-label="' + escapeHtml(label) + '">' + escapeHtml(String(mark.num)) +
+        '</a>'
+      )
+    })
+  }
+
+  function renderMessage(m, sessionTokens, isLast) {
     var id = escapeHtml(m.id)
     if (m.role === 'user') {
       var userBranch = ''
@@ -450,7 +692,9 @@
           '</div>'
         : ''
       return (
-        '<div class="msg user" data-id="' + id + '">' +
+        '<div class="msg user' + (selecting ? ' selectable' : '') + '" data-id="' + id + '"' +
+        (selecting ? ' style="position:relative;padding-left:62px;"' : '') + '>' +
+        (selecting ? selCheck(id) : '') +
         userAttachmentsHtml(m) +
         bubble +
         userBranch + '</div>'
@@ -465,7 +709,7 @@
           : '') +
         '</div>'
     } else if (m.text) {
-      body = window.DP ? DP.renderMarkdown(m.text) : escapeHtml(m.text)
+      body = renderMarkdownWithCitations(m)
     }
     // 未开深度思考时，「正在阅读」占正文第一行（左对齐），读完后被正式内容替换
     if (m.pendingLine) {
@@ -476,26 +720,101 @@
     if (m.status === 'completed' && m.finishReason === 'length') {
       hint = '<div class="hint">' + escapeHtml(L.truncated) + '</div>'
     }
-    // 终止后：正文下一行单独放「继续生成」
+    // 只有最后一条 assistant、内容可续写、且没有联网工具块时才显示「继续生成」。
+    // 官方 API：使用过 deepseek_web_search / deepseek_read_url 的回复不能续写（会返回 400）。
     var continueRow = ''
-    if (m.status === 'aborted') {
+    var hasContinueContent = !!(m.text && m.text.trim())
+    var hasToolSteps = (m.steps || []).some(function (s) { return s && s.type && s.type !== 'thinking' })
+    var stopReason = m.finishReason || ''
+    var continueAllowed = !!isLast && hasContinueContent &&
+      (m.status === 'aborted' || (m.status === 'completed' && stopReason === 'length')) &&
+      !hasToolSteps && !(m.sourcesCount > 0) &&
+      stopReason !== 'refusal' && stopReason !== 'tool_use'
+    if (continueAllowed) {
       continueRow =
         '<div class="continue-row"><button type="button" class="continue-btn" data-action="continue">' +
           escapeHtml(L.continue) + '</button></div>'
     }
     return (
-      '<div class="msg assistant' + (streaming ? ' streaming' : '') + '" data-id="' + id + '">' +
+      '<div class="msg assistant' + (streaming ? ' streaming' : '') + (selecting ? ' selectable' : '') + '" data-id="' + id + '"' +
+      (selecting ? ' style="position:relative;padding-left:62px;"' : '') + '>' +
+      (selecting ? selCheck(id) : '') +
       (m.dshRunning ? dshRunningHtml(m) : reasoningHtml(m)) +
       '<div class="body">' + body + '</div>' +
       sources +
       hint +
       continueRow +
-      (m.status === 'completed' || m.status === 'aborted' ? actionsHtml(m, sessionTokens) : '') +
+      (!m.callMode && (m.status === 'completed' || m.status === 'aborted') ? actionsHtml(m, sessionTokens) : '') +
       '</div>'
     )
   }
 
   // 每条的 HTML 缓存：流式回答只重画变化的那一条，不整页重刷
+  // 多选分享：进入后每条消息左侧出现勾选圈，底部由原生浮层操作
+  var selecting = false
+  var selectedIds = {}
+
+  function selectionIds() {
+    return Object.keys(selectedIds).filter(function (k) { return selectedIds[k] })
+  }
+
+  function notifySelection() {
+    var ids = selectionIds()
+    var total = document.querySelectorAll('#list .msg').length
+    if (window.AndroidHost && window.AndroidHost.onShareSelection) {
+      window.AndroidHost.onShareSelection(ids.length, total)
+    }
+    if (window.AndroidHost && window.AndroidHost.selectionChanged) {
+      window.AndroidHost.selectionChanged(ids.length, JSON.stringify(ids))
+    }
+  }
+
+  function enterSelection(id) {
+    selecting = true
+    selectedIds = {}
+    if (id) selectedIds[id] = true
+    render(true)
+    notifySelection()
+  }
+
+  function exitSelection() {
+    selecting = false
+    selectedIds = {}
+    render(true)
+    notifySelection()
+  }
+
+  function toggleSelect(id) {
+    if (!selecting || !id) return
+    selectedIds[id] = !selectedIds[id]
+    render(true)
+    notifySelection()
+  }
+
+  function toggleSelectAll() {
+    var all = document.querySelectorAll('#list .msg')
+    var ids = []
+    for (var i = 0; i < all.length; i++) ids.push(all[i].getAttribute('data-id'))
+    var every = ids.length > 0 && ids.every(function (id) { return selectedIds[id] })
+    selectedIds = {}
+    if (!every) ids.forEach(function (id) { selectedIds[id] = true })
+    render(true)
+    notifySelection()
+  }
+
+  // 原生「全选」按钮切换时调用
+  window.setShareAll = function (on) { window.applyShareSelectAll(on) }
+  window.applyShareSelectAll = function (on) {
+    if (!selecting) return
+    var all = document.querySelectorAll('#list .msg')
+    selectedIds = {}
+    if (on) {
+      for (var i = 0; i < all.length; i++) selectedIds[all[i].getAttribute('data-id')] = true
+    }
+    render(true)
+    notifySelection()
+  }
+
   var lastHtml = []
   // 刚在本地点开/收起的消息：原生把同样的状态回显回来时不要再重画一次（重画会让整条闪一下）
   var pendingToggleId = ''
@@ -537,7 +856,9 @@
     var list = document.getElementById('list')
     var sessionTokens = Number(list.dataset.sessionTokens || 0)
     var out = []
-    for (var i = 0; i < messages.length; i++) out.push(renderMessage(messages[i], sessionTokens))
+    for (var i = 0; i < messages.length; i++) {
+      out.push(renderMessage(messages[i], sessionTokens, i === messages.length - 1))
+    }
     return out
   }
 
@@ -599,6 +920,7 @@
         if (stickToBottom) list.scrollTop = list.scrollHeight
       })
     }
+    if (shareMode) shareDecorate()
     if (window.AndroidHost && window.AndroidHost.onContentChanged) window.AndroidHost.onContentChanged()
   }
 
@@ -612,6 +934,7 @@
     if (!theme) return
     var s = document.documentElement.style
     applyFontScale(theme.fs)
+    if (theme.bg) s.setProperty('--bg', theme.bg)
     s.setProperty('--fg', theme.fg)
     s.setProperty('--fg2', theme.fg2)
     s.setProperty('--outline', theme.outline)
@@ -654,6 +977,13 @@
     document.body.style.fontFamily = "'DsCustom', -apple-system, 'Noto Sans CJK SC', sans-serif"
   }
 
+  // 原生调用：进入/退出多选（原生分享面板用的是 enterShareMode / exitShareMode）
+  window.enterShareMode = function () { enterSelection('') }
+  window.exitShareMode = function () { exitSelection() }
+  window.enterSelection = function (id) { enterSelection(id) }
+  window.exitSelection = function () { exitSelection() }
+  window.toggleSelectAll = function () { toggleSelectAll() }
+
   window.setSessionTokens = function (n) {
     document.getElementById('list').dataset.sessionTokens = String(n || 0)
   }
@@ -684,6 +1014,227 @@
     var list = document.getElementById('list')
     list.scrollTop = list.scrollHeight
     stickToBottom = true
+  }
+
+  // ---------- 分享选择模式 ----------
+  var shareMode = false
+  var shareSelected = {}
+
+  function shareNodes() {
+    return Array.prototype.slice.call(document.querySelectorAll('#list .msg'))
+  }
+
+  function shareCount() {
+    var n = 0
+    shareNodes().forEach(function (el) {
+      if (shareSelected[el.getAttribute('data-id')]) n++
+    })
+    return n
+  }
+
+  function shareUpdate() {
+    if (window.AndroidHost && window.AndroidHost.onShareSelection) {
+      window.AndroidHost.onShareSelection(shareCount(), shareNodes().length)
+    }
+  }
+
+  function shareDecorate() {
+    shareNodes().forEach(function (el) {
+      var id = el.getAttribute('data-id')
+      var box = el.querySelector(':scope > .share-check')
+      if (!box) {
+        box = document.createElement('div')
+        box.className = 'share-check'
+        el.insertBefore(box, el.firstChild)
+      }
+      box.classList.toggle('checked', !!shareSelected[id])
+      el.classList.toggle('share-selected', !!shareSelected[id])
+    })
+  }
+
+  window.enterShareMode = function () {
+    shareMode = true
+    document.body.classList.add('share-mode')
+    shareSelected = {}
+    shareDecorate()
+    shareUpdate()
+    var first = document.querySelector('.share-check')
+    var rect = first ? first.getBoundingClientRect() : null
+    return 'nodes=' + shareNodes().length + ' checks=' + document.querySelectorAll('.share-check').length +
+      ' rect=' + (rect ? [rect.x, rect.y, rect.width, rect.height].join(',') : 'null') +
+      ' display=' + (first ? getComputedStyle(first).display : 'none')
+  }
+
+  window.exitShareMode = function () {
+    shareMode = false
+    document.body.classList.remove('share-mode')
+    shareNodes().forEach(function (el) {
+      el.classList.remove('share-selected')
+      var box = el.querySelector(':scope > .share-check')
+      if (box) box.remove()
+    })
+  }
+
+  window.setShareAll = function (on) {
+    shareNodes().forEach(function (el) {
+      shareSelected[el.getAttribute('data-id')] = !!on
+    })
+    shareDecorate()
+    shareUpdate()
+  }
+
+  // 长截图开头的品牌标：直接内联官方鲸鱼轮廓，避免离屏 WebView 依赖 file:// 资源
+  var SHARE_WHALE_PATH = 'M16.45 3.35 L16.56 3.35 L16.66 3.41 L16.75 3.54 L16.83 3.73 L16.9 3.98 L16.99 4.2 L17.1 4.4 L17.22 4.57 L17.37 4.71 L17.53 4.83 L17.71 4.94 L17.9 5.03 L18.12 5.1 L18.32 5.19 L18.49 5.3 L18.66 5.42 L18.8 5.57 L18.91 5.72 L19.0 5.88 L19.07 6.05 L19.1 6.23 L19.15 6.36 L19.2 6.45 L19.26 6.5 L19.34 6.5 L19.41 6.47 L19.48 6.42 L19.55 6.33 L19.62 6.23 L19.71 6.13 L19.82 6.04 L19.94 5.96 L20.09 5.89 L20.3 5.83 L20.59 5.77 L20.95 5.73 L21.37 5.69 L21.75 5.61 L22.07 5.49 L22.34 5.32 L22.56 5.1 L22.75 4.95 L22.93 4.86 L23.09 4.83 L23.24 4.87 L23.33 4.99 L23.39 5.21 L23.4 5.51 L23.36 5.91 L23.29 6.29 L23.18 6.67 L23.04 7.03 L22.86 7.39 L22.66 7.71 L22.45 8.0 L22.22 8.25 L21.97 8.46 L21.66 8.66 L21.3 8.84 L20.89 9.0 L20.43 9.14 L20.08 9.35 L19.85 9.61 L19.73 9.94 L19.73 10.34 L19.68 10.8 L19.59 11.34 L19.46 11.95 L19.28 12.63 L19.07 13.28 L18.82 13.9 L18.53 14.5 L18.21 15.07 L17.89 15.57 L17.59 16.0 L17.3 16.36 L17.01 16.65 L16.79 16.88 L16.65 17.06 L16.58 17.18 L16.58 17.25 L16.61 17.31 L16.66 17.34 L16.74 17.36 L16.85 17.36 L16.96 17.39 L17.09 17.44 L17.22 17.52 L17.37 17.63 L17.54 17.73 L17.73 17.82 L17.96 17.9 L18.21 17.97 L18.4 18.08 L18.52 18.22 L18.58 18.4 L18.58 18.61 L18.54 18.79 L18.45 18.93 L18.32 19.04 L18.14 19.11 L17.87 19.17 L17.51 19.2 L17.06 19.22 L16.53 19.22 L16.05 19.2 L15.64 19.17 L15.29 19.11 L15.01 19.04 L14.75 19.03 L14.51 19.09 L14.31 19.2 L14.13 19.38 L13.91 19.56 L13.64 19.74 L13.32 19.92 L12.97 20.1 L12.62 20.25 L12.28 20.37 L11.95 20.47 L11.62 20.54 L11.15 20.59 L10.52 20.61 L9.75 20.6 L8.82 20.56 L8.05 20.5 L7.44 20.41 L6.99 20.29 L6.7 20.15 L6.46 20.04 L6.27 19.97 L6.11 19.94 L6.01 19.94 L5.85 19.87 L5.63 19.75 L5.36 19.56 L5.04 19.31 L4.78 19.12 L4.58 19.0 L4.45 18.93 L4.38 18.93 L4.21 18.82 L3.94 18.59 L3.57 18.24 L3.11 17.77 L2.76 17.41 L2.53 17.14 L2.41 16.97 L2.41 16.9 L2.37 16.81 L2.3 16.7 L2.2 16.58 L2.05 16.43 L1.91 16.25 L1.77 16.04 L1.62 15.79 L1.48 15.5 L1.34 15.15 L1.19 14.74 L1.05 14.27 L0.91 13.73 L0.8 13.13 L0.73 12.47 L0.69 11.75 L0.69 10.96 L0.72 10.28 L0.77 9.71 L0.85 9.25 L0.96 8.89 L1.08 8.58 L1.2 8.31 L1.34 8.09 L1.48 7.91 L1.6 7.74 L1.69 7.58 L1.75 7.42 L1.78 7.28 L1.84 7.16 L1.91 7.05 L2.0 6.96 L2.11 6.89 L2.19 6.82 L2.24 6.75 L2.27 6.67 L2.27 6.6 L2.33 6.49 L2.46 6.33 L2.64 6.12 L2.89 5.87 L3.19 5.63 L3.53 5.4 L3.91 5.17 L4.34 4.96 L4.75 4.78 L5.15 4.64 L5.52 4.53 L5.88 4.46 L6.34 4.41 L6.89 4.4 L7.55 4.4 L8.3 4.44 L8.9 4.44 L9.34 4.4 L9.64 4.33 L9.78 4.23 L9.96 4.13 L10.18 4.04 L10.43 3.96 L10.71 3.89 L11.02 3.83 L11.36 3.8 L11.73 3.78 L12.13 3.78 L12.43 3.8 L12.64 3.83 L12.77 3.89 L12.81 3.96 L12.8 4.03 L12.74 4.1 L12.64 4.17 L12.5 4.24 L12.38 4.32 L12.27 4.41 L12.18 4.51 L12.11 4.62 L12.05 4.75 L12.02 4.91 L12.0 5.1 L12.0 5.32 L12.04 5.51 L12.11 5.69 L12.21 5.85 L12.36 6.0 L12.48 6.1 L12.59 6.17 L12.68 6.21 L12.75 6.21 L12.84 6.25 L12.95 6.34 L13.07 6.48 L13.22 6.66 L13.34 6.79 L13.45 6.88 L13.54 6.92 L13.61 6.92 L13.79 7.07 L14.08 7.35 L14.47 7.78 L14.97 8.35 L15.44 8.84 L15.89 9.23 L16.31 9.53 L16.71 9.75 L17.03 9.83 L17.28 9.77 L17.46 9.59 L17.56 9.27 L17.63 9.02 L17.64 8.86 L17.62 8.78 L17.55 8.78 L17.43 8.72 L17.27 8.6 L17.06 8.41 L16.81 8.16 L16.59 7.89 L16.39 7.6 L16.22 7.3 L16.08 6.98 L15.97 6.6 L15.9 6.17 L15.86 5.69 L15.86 5.16 L15.89 4.69 L15.94 4.3 L16.03 3.98 L16.13 3.73 L16.24 3.54 L16.35 3.41 Z M2.89 9.55 L2.64 9.59 L2.45 9.63 L2.3 9.69 L2.21 9.75 L2.18 9.82 L2.17 10.03 L2.19 10.36 L2.23 10.84 L2.3 11.45 L2.43 12.07 L2.61 12.71 L2.84 13.38 L3.13 14.06 L3.44 14.68 L3.78 15.25 L4.15 15.77 L4.54 16.24 L4.85 16.58 L5.09 16.82 L5.24 16.93 L5.31 16.93 L5.43 17.0 L5.61 17.12 L5.85 17.31 L6.13 17.56 L6.45 17.75 L6.81 17.9 L7.21 17.99 L7.63 18.02 L7.97 18.0 L8.2 17.93 L8.33 17.81 L8.37 17.63 L8.37 17.46 L8.33 17.3 L8.26 17.15 L8.15 17.0 L8.07 16.85 L8.02 16.69 L7.99 16.52 L7.99 16.34 L8.04 16.2 L8.13 16.09 L8.26 16.02 L8.44 15.99 L8.65 16.01 L8.88 16.1 L9.14 16.25 L9.42 16.47 L9.66 16.63 L9.84 16.74 L9.96 16.79 L10.03 16.79 L10.09 16.81 L10.15 16.84 L10.19 16.9 L10.23 16.97 L10.27 17.02 L10.33 17.06 L10.39 17.08 L10.46 17.08 L10.54 17.11 L10.63 17.18 L10.73 17.29 L10.84 17.43 L10.94 17.54 L11.02 17.61 L11.11 17.65 L11.18 17.65 L11.29 17.7 L11.45 17.81 L11.66 17.97 L11.91 18.18 L12.23 18.35 L12.63 18.48 L13.09 18.56 L13.63 18.59 L13.9 18.5 L13.9 18.26 L13.63 17.9 L13.09 17.4 L12.69 17.0 L12.42 16.72 L12.29 16.54 L12.29 16.47 L12.26 16.4 L12.21 16.33 L12.13 16.25 L12.02 16.18 L11.94 16.11 L11.88 16.04 L11.86 15.97 L11.86 15.9 L11.84 15.83 L11.8 15.78 L11.75 15.74 L11.68 15.7 L11.55 15.55 L11.37 15.28 L11.14 14.9 L10.86 14.39 L10.61 14.0 L10.42 13.72 L10.26 13.54 L10.16 13.47 L10.08 13.39 L10.02 13.32 L10.0 13.25 L10.0 13.18 L9.88 13.01 L9.65 12.74 L9.3 12.38 L8.83 11.91 L8.36 11.49 L7.88 11.12 L7.38 10.78 L6.88 10.5 L6.33 10.25 L5.72 10.03 L5.06 9.86 L4.34 9.71 L3.74 9.61 L3.26 9.56 Z M12.84 10.27 L12.73 10.3 L12.64 10.36 L12.57 10.43 L12.52 10.52 L12.48 10.62 L12.5 10.71 L12.57 10.78 L12.7 10.84 L12.88 10.87 L13.05 10.93 L13.21 11.0 L13.36 11.09 L13.5 11.2 L13.62 11.37 L13.71 11.62 L13.77 11.95 L13.81 12.34 L13.86 12.66 L13.93 12.91 L14.02 13.09 L14.13 13.2 L14.29 13.28 L14.5 13.33 L14.77 13.36 L15.1 13.36 L15.35 13.31 L15.52 13.22 L15.63 13.09 L15.67 12.91 L15.65 12.7 L15.58 12.45 L15.45 12.16 L15.27 11.84 L15.09 11.54 L14.89 11.28 L14.68 11.03 L14.47 10.82 L14.24 10.64 L13.99 10.5 L13.72 10.39 L13.43 10.32 L13.19 10.28 L12.99 10.26 Z M12.66 11.66 L12.63 11.77 L12.63 11.86 L12.66 11.93 L12.73 11.98 L12.84 12.02 L12.93 12.01 L13.0 11.96 L13.06 11.86 L13.09 11.71 L13.09 11.61 L13.06 11.54 L12.98 11.5 L12.88 11.5 L12.79 11.53 L12.72 11.58 Z'
+
+  function shareHtmlStyle() {
+    return 'html,body{height:auto!important;overflow:visible!important;background:#0F0F0F!important}' +
+      'body.list-page{display:block!important;height:auto!important}' +
+      // 左右内边距交给 .msg 自己的 24px，和正常消息区的间距完全一致
+      '#list{position:static!important;inset:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:12px 0 40px!important}' +
+      '#list .msg{margin:18px 0!important}' +
+      '.share-check{display:none!important}' +
+      '.msg .actions{display:none!important}' +
+      '.msg.user{justify-content:flex-end!important}' +
+      // 官方长图：蓝色鲸鱼标 + 蓝色小写 deepseek，左内边距就是消息区的 24px
+      '.share-brand{display:flex;align-items:center;gap:8px;padding:56px 24px 24px;color:#5A7AE9;font-size:22px;font-weight:700;letter-spacing:.2px}' +
+      '.share-brand svg{width:28px;height:28px;display:block;flex:none}' +
+      // 底部只留免责声明，不做扫码继续聊 / 二维码
+      '.share-footer{margin:0 24px;padding:26px 0 8px;border-top:1px solid #2A2A2A;color:#8C9094;font-size:13px;line-height:20px}'
+  }
+
+  window.__buildShareHtml = function () {
+    var doc = document.documentElement.cloneNode(true)
+    // 关键：克隆出来的是「多选态」DOM。若带着 share-mode，list.css 里
+    // body.share-mode .msg{padding-left:56px!important} 会让长图左侧空出一大块，
+    // 也会给列表本身加 34px 左缩进。去掉后长图就是正常消息区原样接下来的。
+    var clonedBody = doc.querySelector('body')
+    if (clonedBody) clonedBody.classList.remove('share-mode')
+    doc.querySelectorAll('script').forEach(function (n) { n.remove() })
+    doc.querySelectorAll('.share-check').forEach(function (n) { n.remove() })
+    doc.querySelectorAll('.share-selected').forEach(function (n) { n.classList.remove('share-selected') })
+    var list = doc.querySelector('#list')
+    if (list) {
+      Array.prototype.slice.call(list.children).forEach(function (el) {
+        var id = el.getAttribute && el.getAttribute('data-id')
+        if (!id || !shareSelected[id]) el.remove()
+      })
+      list.querySelectorAll('.actions').forEach(function (n) { n.remove() })
+    }
+    var body = doc.querySelector('body')
+    if (body) {
+      var brand = document.createElement('div')
+      brand.className = 'share-brand'
+      brand.innerHTML = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' +
+        '<path fill="#5A7AE9" fill-rule="nonzero" d="' + SHARE_WHALE_PATH + '"/></svg><span>deepseek</span>'
+      body.insertBefore(brand, body.firstChild)
+      var footer = document.createElement('div')
+      footer.className = 'share-footer'
+      footer.textContent = '内容由 AI 生成，仅供参考'
+      body.appendChild(footer)
+    }
+    var style = document.createElement('style')
+    style.textContent = shareHtmlStyle()
+    doc.querySelector('head').appendChild(style)
+    return '<!doctype html>' + doc.outerHTML
+  }
+
+
+  // ---------- 长截屏：隐藏未选中内容，只保留选中段落 + 品牌头/免责声明 ----------
+  var captureState = null
+
+  window.capturePrepare = function () {
+    var list = document.getElementById('list')
+    if (!list) return ''
+    var nodes = Array.prototype.slice.call(list.querySelectorAll('.msg'))
+    captureState = {
+      top: list.scrollTop,
+      hidden: [],
+      bodyHadShare: document.body.classList.contains('share-mode')
+    }
+    nodes.forEach(function (el) {
+      var id = el.getAttribute('data-id')
+      if (!shareSelected[id]) {
+        captureState.hidden.push([el, el.style.display])
+        el.style.display = 'none'
+      }
+    })
+    list.querySelectorAll('.actions').forEach(function (n) {
+      captureState.hidden.push([n, n.style.display])
+      n.style.display = 'none'
+    })
+    document.querySelectorAll('.share-check').forEach(function (n) {
+      captureState.hidden.push([n, n.style.display])
+      n.style.display = 'none'
+    })
+    ;['#scrollbar', '.scrollbar', '.jump', '#jump', '#jumpBottom', '.jump-bottom', '#scrollThumb', '.scroll-thumb'].forEach(function (sel) {
+      var el = document.querySelector(sel)
+      if (el) {
+        captureState.hidden.push([el, el.style.display])
+        el.style.display = 'none'
+      }
+    })
+    document.body.classList.remove('share-mode')
+
+    // 固定定位的浮层（回到底部、滚动条）用 !important 隐藏，避免内联样式被别的逻辑覆盖
+    var hideStyle = document.createElement('style')
+    hideStyle.id = 'share-capture-hide'
+    hideStyle.textContent =
+      '#jumpBottom,.jump-bottom,#scrollbar,.scrollbar,#scrollThumb,.scroll-thumb,#thumb,.thumb{display:none!important;visibility:hidden!important}'
+    document.head.appendChild(hideStyle)
+
+    var brand = document.createElement('div')
+    brand.id = 'share-brand-capture'
+    brand.style.cssText = 'display:flex;align-items:center;padding:44px 24px 20px'
+    brand.innerHTML =
+      '<img src="deepseek-wordmark.svg" style="height:22px;width:auto;display:block;flex:none">'
+    list.insertBefore(brand, list.firstChild)
+
+    var footer = document.createElement('div')
+    footer.id = 'share-footer-capture'
+    footer.style.cssText = 'margin:12px 24px 44px;padding-top:18px;border-top:1px solid #2A2A2A;color:#8C9094;font-size:13px;line-height:20px'
+    footer.textContent = '内容由 AI 生成，仅供参考'
+    list.appendChild(footer)
+
+    list.style.scrollBehavior = 'auto'
+    list.scrollTop = 0
+    return JSON.stringify({
+      h: list.scrollHeight,
+      vh: list.clientHeight,
+      w: list.clientWidth,
+      top: captureState.top
+    })
+  }
+
+  window.captureMeasure = function () {
+    var list = document.getElementById('list')
+    return list ? list.scrollHeight : 0
+  }
+
+  window.captureScroll = function (y) {
+    var list = document.getElementById('list')
+    if (!list) return 0
+    list.scrollTop = y
+    return list.scrollTop
+  }
+
+  window.captureRestore = function () {
+    var list = document.getElementById('list')
+    var st = captureState
+    if (!list || !st) return ''
+    var hideStyle = document.getElementById('share-capture-hide')
+    if (hideStyle) hideStyle.remove()
+    var brand = document.getElementById('share-brand-capture')
+    if (brand) brand.remove()
+    var footer = document.getElementById('share-footer-capture')
+    if (footer) footer.remove()
+    st.hidden.forEach(function (pair) {
+      if (pair[0]) pair[0].style.display = pair[1] || ''
+    })
+    if (st.bodyHadShare) document.body.classList.add('share-mode')
+    list.style.scrollBehavior = ''
+    list.scrollTop = st.top || 0
+    captureState = null
+    return 'ok'
   }
 
   // 切换会话（新对话 → 历史 / 历史之间）：整页重建并回到底部，
@@ -776,6 +1327,19 @@
       var msg = el.closest('.msg')
       var id = msg && msg.getAttribute('data-id')
       if (!action || !id) return
+      if (action === 'citation') {
+        // 引用只上报给原生弹来源卡片，不直接跳网页
+        e.preventDefault()
+        if (window.AndroidHost && window.AndroidHost.messageAction) {
+          var group = el.getAttribute('data-cite-group') || ''
+          window.AndroidHost.messageAction(id, 'citation:' + group)
+        }
+        return
+      }
+      if (action === 'toggle-select') {
+        toggleSelect(id)
+        return
+      }
       if (action === 'toggle-prompt') {
         var shell = el.closest('.bubble-shell')
         if (!shell || !shell.classList.contains('is-long')) return
@@ -955,6 +1519,27 @@
       updateOverlays()
       flashScrollbar()
     })
+    // 分享选择：勾选/取消，分享模式下屏蔽消息动作条点击
+    list.addEventListener('click', function (e) {
+      var box = e.target.closest && e.target.closest('.share-check')
+      if (box) {
+        e.preventDefault()
+        e.stopPropagation()
+        var msg = box.closest('.msg')
+        var id = msg && msg.getAttribute('data-id')
+        if (id) {
+          shareSelected[id] = !shareSelected[id]
+          shareDecorate()
+          shareUpdate()
+        }
+        return
+      }
+      if (shareMode && e.target.closest && e.target.closest('.actions')) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }, true)
+
     // 图片/公式等异步撑高后，如果本来贴在底部，补一次贴底
     list.addEventListener('load', function (e) {
       if (e.target && e.target.tagName === 'IMG' && stickToBottom) {

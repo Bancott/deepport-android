@@ -1,4 +1,4 @@
-﻿package io.github.bancott.deepport.data
+package io.github.bancott.deepport.data
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -67,19 +67,26 @@ class TtsPlayer(context: Context) {
     /** 每次播放 / 停止都自增，用来丢弃旧任务迟到的状态与错误 */
     private var token = 0
 
-    fun play(stream: Flow<ByteArray>) {
+    /**
+     * 开始播放。 [onFinished] 只在本次播放仍是当前播放（没有被新的 play / stop 取代）时回调：
+     * true = 正常播完，false = 播报失败；用 stop 主动打断不会再回调。
+     */
+    fun play(stream: Flow<ByteArray>, onFinished: ((Boolean) -> Unit)? = null) {
         val my = ++token
         job?.cancel()
         _error.value = null
         if (!requestFocus()) {
             _error.value = "暂时无法朗读：音频被其他应用占用"
             _state.value = State.Idle
+            onFinished?.invoke(false)
             return
         }
         _state.value = State.Loading
         job = scope.launch {
+            var completed = false
             try {
                 withContext(Dispatchers.IO) { consume(stream, my) }
+                completed = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -91,6 +98,7 @@ class TtsPlayer(context: Context) {
                 if (my == token) {
                     _state.value = State.Idle
                     abandonFocus()
+                    onFinished?.invoke(completed)
                 }
             }
         }

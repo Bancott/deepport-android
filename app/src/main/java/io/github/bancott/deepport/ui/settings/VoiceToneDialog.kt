@@ -35,10 +35,12 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,35 +68,40 @@ import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
 import kotlinx.coroutines.launch
 
-private data class VoiceTone(
+internal data class VoiceTone(
     val id: String,
     val name: String,
     val subtitle: String,
-    /** 官方 fluid_blob 的 color1/color2/color3 三色（APK 内置三套 + 截图里「贝壳」的浅蓝白） */
+    /** 官方 fluid_blob 的 color1/color2/color3 三色（参考官方 2.10.3 视频取色） */
     val palette: List<Color>,
 )
 
 /**
  * 官方四档朗读音色（与 App 内顺序一致）：
  * 贝壳 / 白浪 / 海星 / 暗潮，接口 id 分别对应 mira / echo / stella / tide。
- * 调色板取自 APK 的 FluidBlobDefaults（蓝/珊瑚/绿三套）与官方截图的贝壳浅蓝白。
+ * 取色参考官方 2.10.3 录屏里的胶囊颜色；Flow/Highlight 渲染前还会向首色靠拢 35%，
+ * 让色流和底色更接近、更柔（视频中的配色本身也是低对比的浅色系）。
+ * 贝壳 #E4F2FD/#C3DFF7/#95B8E6
+ * 白浪 #C1D4FB/#A3BBF0/#8094D7
+ * 海星 #FDE5BB/#FDE9CE/#F9D289
+ * 暗潮 #6D8698/#84A5B3/#B1CBD5
  */
-private val VoiceTones = listOf(
+internal val VoiceTones = listOf(
     VoiceTone(
         id = "mira", name = "贝壳", subtitle = "百变活泼",
-        palette = listOf(Color(0xFFF4F8FF), Color(0xFFCFE3FF), Color(0xFF9CC0FF)),
+        palette = listOf(Color(0xFFE4F2FD), Color(0xFFC3DFF7), Color(0xFF95B8E6)),
     ),
     VoiceTone(
         id = "echo", name = "白浪", subtitle = "明朗坚定",
-        palette = listOf(Color(0xFFD9EAF5), Color(0xFF3899B8), Color(0xFF1A6B94)),
+        palette = listOf(Color(0xFFC1D4FB), Color(0xFFA3BBF0), Color(0xFF8094D7)),
     ),
     VoiceTone(
         id = "stella", name = "海星", subtitle = "俏皮甜美",
-        palette = listOf(Color(0xFFF2D8A7), Color(0xFFD4764E), Color(0xFF8B3A3A)),
+        palette = listOf(Color(0xFFFDE5BB), Color(0xFFFDE9CE), Color(0xFFF9D289)),
     ),
     VoiceTone(
         id = "tide", name = "暗潮", subtitle = "低沉浑厚",
-        palette = listOf(Color(0xFFA8C9A5), Color(0xFF5B8C5A), Color(0xFF2D5A3D)),
+        palette = listOf(Color(0xFF6D8698), Color(0xFF84A5B3), Color(0xFFB1CBD5)),
     ),
 )
 
@@ -335,14 +342,14 @@ fun VoiceToneDialog(
  *
  * 着色器直接使用 APK 里的 `assets/shaders/fluid_blob.agsl`（已原样放进 res/raw），
  * uniform 默认值与官方一致：scale 1.74、rotation 0.2333、offset (0,0.8)、colorCount 3、
- * proportion 0.45、softness 1.0、shape 1（STRIPES）、shapeScale 0.18、distortion 0.55、
- * swirl 0.08、swirlIterations 10、grain 0；time = patternSpeed(0.8)/100 × 秒。
+ * proportion 0.45、softness 1.0、shape 0（CHECKS，官方 2.10.3）、shapeScale 0.18、distortion 0.55、
+ * swirl 0.08、swirlIterations 10、grain 0；time = patternSpeed(80)/100 × 秒 = 0.8 × 秒。
  *
  * API 33+ 走 `RuntimeShader`（AGSL）；26–32 没有 RuntimeShader，退化为同色系的渐变云，
  * 保证不崩溃且观感一致。
  */
 @Composable
-private fun FluidCapsule(modifier: Modifier = Modifier, palette: List<Color>, timeOffset: Float = 0f) {
+internal fun FluidCapsule(modifier: Modifier = Modifier, palette: List<Color>, timeOffset: Float = 0f) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         AgslFluidCapsule(modifier = modifier, palette = palette, timeOffset = timeOffset)
     } else {
@@ -351,7 +358,7 @@ private fun FluidCapsule(modifier: Modifier = Modifier, palette: List<Color>, ti
 }
 
 /** 相邻音色的三色 palette 线性插值：翻页到一半时颜色正好是两者的混合 */
-private fun interpolatePalette(a: List<Color>, b: List<Color>, t: Float): List<Color> {
+internal fun interpolatePalette(a: List<Color>, b: List<Color>, t: Float): List<Color> {
     val f = t.coerceIn(0f, 1f)
     return List(3) { i ->
         androidx.compose.ui.graphics.lerp(a[i], b[i], f)
@@ -373,17 +380,16 @@ private fun AgslFluidCapsule(modifier: Modifier = Modifier, palette: List<Color>
         return
     }
 
-    val transition = rememberInfiniteTransition(label = "fluid")
-    // 官方 time = 0.8/100 × 秒；用 125s 走满 1.0 的循环来供给，避免每帧读系统时钟
-    val clock by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1000f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 125_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "fluidClock",
-    )
+    // 官方 time = patternSpeed / 100 × 秒 = 0.8 × 秒，没有循环重置。
+    // 用逐帧时钟累加，避免动画到某个时长后跳回开头。
+    var fluidTime by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val startNs = withFrameNanos { it }
+        while (true) {
+            val nowNs = withFrameNanos { it }
+            fluidTime = ((nowNs - startNs) / 1_000_000_000.0 * 0.8).toFloat()
+        }
+    }
     Canvas(modifier = modifier) {
         // AGSL 里是 `uniform float4 colorN;`（不是 layout(color)），只能用 float 通道设置；
         // 用 setColorUniform 会抛 "attempting to set a color uniform using the non-color specific APIs"
@@ -392,7 +398,7 @@ private fun AgslFluidCapsule(modifier: Modifier = Modifier, palette: List<Color>
         shader.setFloatUniform("color3", palette[2].red, palette[2].green, palette[2].blue, 1f)
         shader.setFloatUniform("resolution", size.width, size.height)
         shader.setFloatUniform("offset", 0f, 0.8f)
-        shader.setFloatUniform("time", clock * 0.008f + timeOffset)
+        shader.setFloatUniform("time", fluidTime + timeOffset)
         shader.setFloatUniform("pixelRatio", density)
         shader.setFloatUniform("scale", 1.74f)
         shader.setFloatUniform("rotation", 0.23333333f)
@@ -400,7 +406,7 @@ private fun AgslFluidCapsule(modifier: Modifier = Modifier, palette: List<Color>
         shader.setFloatUniform("grain", 0f)
         shader.setFloatUniform("proportion", 0.45f)
         shader.setFloatUniform("softness", 1f)
-        shader.setFloatUniform("shape", 1f)
+        shader.setFloatUniform("shape", 0f)
         shader.setFloatUniform("shapeScale", 0.18f)
         shader.setFloatUniform("distortion", 0.55f)
         shader.setFloatUniform("swirl", 0.08f)

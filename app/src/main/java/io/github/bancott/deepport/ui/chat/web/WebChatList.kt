@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -29,6 +31,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.SideEffect
@@ -58,6 +63,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.nio.ByteBuffer
 import java.io.FileInputStream
 import kotlin.math.abs
 
@@ -103,6 +109,22 @@ fun WebChatList(
     scrollToTopTick: Int = 0,
     /** 会话标识：变化时整页重建并回到底部（新对话 → 历史、会话间切换） */
     conversationKey: String = "",
+    /** 分享选择模式：网页里给每条消息加勾选框 */
+    shareMode: Boolean = false,
+    /** 自增一次 = 全选/取消全选，配合 shareSelectAllValue */
+    shareSelectAllTick: Int = 0,
+    shareSelectAllValue: Boolean = false,
+    /** 自增一次 = 生成所选消息的 HTML，通过 onShareHtml 回传 */
+    shareBuildTick: Int = 0,
+    onShareSelection: (Int, Int) -> Unit = { _, _ -> },
+    onShareHtml: (String) -> Unit = {},
+    /** 自增一次 = 对当前消息区做长截屏，完成后通过 onCaptureDone 回传 */
+    captureTick: Int = 0,
+    onCaptureDone: (File?) -> Unit = {},
+    /** 代码块放大：交给宿主打开新页面 */
+    onOpenCodeViewer: (String, String, String) -> Unit = { _, _, _ -> },
+    /** 通话字幕视图：隐藏动作条，并把只包含搜索步骤的回答以「搜索到 X 个网页」行呈现 */
+    callMode: Boolean = false,
 ) {
     val colors = DsTheme.colors
     val context = LocalContext.current.applicationContext
@@ -118,6 +140,10 @@ fun WebChatList(
     val actionNow = rememberUpdatedState(onMessageAction)
     val menuNow = rememberUpdatedState(onUserMessageMenu)
     val speakNow = rememberUpdatedState(onSpeakSelection)
+    val shareSelectionNow = rememberUpdatedState(onShareSelection)
+    val shareHtmlNow = rememberUpdatedState(onShareHtml)
+    val captureDoneNow = rememberUpdatedState(onCaptureDone)
+    val openCodeViewerNow = rememberUpdatedState(onOpenCodeViewer)
 
     // 组合里的 lambda 每次重组都是新对象，桥里换成最新的一份
     SideEffect {
@@ -136,6 +162,8 @@ fun WebChatList(
         webHost.onUserMenu = { m, x, y -> menuNow.value(m, x, y) }
         webHost.onReady = { ChatWeb.markReady() }
         webHost.onOpenLink = { onOpenLink(it) }
+        webHost.onShareSelection = { count, total -> shareSelectionNow.value(count, total) }
+        webHost.onOpenCodeViewer = { lang, code, html -> openCodeViewerNow.value(lang, code, html) }
     }
 
     // 「设置 → 字体大小」在 Compose 里是往 LocalDensity.fontScale 里塞的，
@@ -163,7 +191,7 @@ fun WebChatList(
     }
 
     val localeJson = remember(appStrings.languageTag) { webLocaleJson(appStrings) }
-    val payload = remember(messages, sessionTokens, fontScale, context, localeJson) {
+    val payload = remember(messages, sessionTokens, fontScale, context, localeJson, callMode) {
         val arr = JSONArray()
         messages.forEach { m ->
             arr.put(
@@ -174,6 +202,7 @@ fun WebChatList(
                     put("reasoning", m.reasoning)
                     put("reasoningSeconds", m.reasoningSeconds)
                     put("reasoningExpanded", m.reasoningExpanded)
+                    put("callMode", callMode)
                     put("status", m.status.name.lowercase())
                     put("sourcesCount", m.sourcesCount)
                     // 回答末尾的「N 个网页」：标题 / 链接 / 站点图标，点开是原生 SourcesSheet
@@ -188,6 +217,24 @@ fun WebChatList(
                                             put("url", item.url)
                                             put("siteIcon", item.siteIcon)
                                             put("snippet", item.snippet)
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    // 正文网页引用角标：offset 是 text 中的 UTF-16 位置
+                    if (m.citations.isNotEmpty()) {
+                        put(
+                            "citations",
+                            JSONArray().apply {
+                                m.citations.forEach { citation ->
+                                    put(
+                                        JSONObject().apply {
+                                            put("offset", citation.offset)
+                                            put("index", citation.index)
+                                            put("url", citation.url)
+                                            put("title", citation.title)
                                         },
                                     )
                                 }
@@ -350,6 +397,34 @@ fun WebChatList(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    LaunchedEffect(webView, ready, shareMode) {
+        if (!ready) return@LaunchedEffect
+        webView?.evaluateJavascript(
+            if (shareMode) "window.enterShareMode && window.enterShareMode()" else "window.exitShareMode && window.exitShareMode()",
+        ) { raw -> android.util.Log.d("ShareJS", "shareMode=$shareMode result=$raw") }
+    }
+    LaunchedEffect(shareSelectAllTick) {
+        if (shareSelectAllTick > 0) {
+            val value = if (shareSelectAllValue) "true" else "false"
+            webView?.evaluateJavascript("window.setShareAll && window.setShareAll($value)", null)
+        }
+    }
+    LaunchedEffect(captureTick) {
+        if (captureTick <= 0 || !ready) return@LaunchedEffect
+        val view = webView ?: return@LaunchedEffect
+        val file = runCatching { captureLongScreenshot(view, context) }.getOrNull()
+        captureDoneNow.value(file)
+    }
+    LaunchedEffect(shareBuildTick) {
+        if (shareBuildTick > 0) {
+            webView?.evaluateJavascript("window.__buildShareHtml ? window.__buildShareHtml() : ''") { raw ->
+                val html = runCatching {
+                    (org.json.JSONTokener(raw).nextValue() as? String).orEmpty()
+                }.getOrDefault("")
+                if (html.isNotBlank()) shareHtmlNow.value(html)
+            }
+        }
+    }
     LaunchedEffect(webView, conversationKey) {
         if (conversationKey.isNotBlank()) {
             webView?.evaluateJavascript(
@@ -748,11 +823,21 @@ internal class ChatWebHost {
     @Volatile
     var onOpenLink: ((String) -> Unit)? = null
 
+    /** 多选变化：数量 + 选中 id 的 JSON 数组 */
+    @Volatile
+    var onSelectionChanged: ((Int, String) -> Unit)? = null
+
     @Volatile
     var onAction: (MessageUi, String) -> Unit = { _, _ -> }
 
     @Volatile
     var onUserMenu: (MessageUi, Float, Float) -> Unit = { _, _, _ -> }
+
+    @Volatile
+    var onShareSelection: (Int, Int) -> Unit = { _, _ -> }
+
+    @Volatile
+    var onOpenCodeViewer: ((String, String, String) -> Unit)? = null
 }
 
 /**
@@ -767,7 +852,8 @@ internal class ChatWebHost {
  * 避免 WebView 长期持有已经销毁的 Compose 状态。
  */
 internal object ChatWeb {
-    private const val PAGE_URL = "file:///android_asset/web/list.html"
+    // 带版本号：WebView 会按 URL 缓存 file:// 资源，改样式/脚本后必须换 URL 才能生效
+    private const val PAGE_URL = "file:///android_asset/web/list.html?v=20270113"
 
     val host = ChatWebHost()
 
@@ -775,6 +861,11 @@ internal object ChatWeb {
 
     /** 页面是否真正可下发内容。用 StateFlow 而不是一次性回调：进程重建时不会有"错过事件"的窗口 */
     val pageReady: StateFlow<Boolean> = _pageReady.asStateFlow()
+
+    /** 原生调用网页里的方法（多选进出等） */
+    fun eval(js: String) {
+        instance?.post { instance?.evaluateJavascript(js, null) }
+    }
 
     fun markReady() {
         _pageReady.value = true
@@ -807,6 +898,8 @@ internal object ChatWeb {
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = true
+            // 本地页面不走 HTTP 缓存，改样式后立刻生效
+            cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
             textZoom = 100
             setSupportZoom(false)
             builtInZoomControls = false
@@ -885,6 +978,21 @@ private class HostApi(private val view: MessageWebView) {
     }
 
     @JavascriptInterface
+    fun openCodeViewer(lang: String, code: String, html: String) {
+        main.post { ChatWeb.host.onOpenCodeViewer?.invoke(lang, code, html) }
+    }
+
+    @JavascriptInterface
+    fun onShareSelection(count: Int, total: Int) {
+        main.post { ChatWeb.host.onShareSelection(count, total) }
+    }
+
+    @JavascriptInterface
+    fun selectionChanged(count: Int, idsJson: String) {
+        main.post { ChatWeb.host.onSelectionChanged?.invoke(count, idsJson) }
+    }
+
+    @JavascriptInterface
     fun onContentChanged() {
         // 内容变化时预留的钩子（回到底部等由网页自己处理）
     }
@@ -939,4 +1047,133 @@ private class HostApi(private val view: MessageWebView) {
             Toast.makeText(ctx, "已复制", Toast.LENGTH_SHORT).show()
         }
     }
+}
+
+
+/** 执行 JS 并等待返回值（evaluateJavascript 回调）。 */
+private suspend fun WebView.evalJsSuspend(js: String): String =
+    suspendCancellableCoroutine { cont ->
+        evaluateJavascript(js) { raw -> cont.resume(raw ?: "") }
+    }
+
+/**
+ * 长截屏：隐藏未选中消息 → 逐屏 scrollTop + draw → 流式写 PNG。
+ * 只保留一屏位图；像素转换和 PNG 压缩在原生编码器里完成，失败时回退到 Kotlin + Java Deflater。
+ */
+private suspend fun captureLongScreenshot(view: WebView, context: Context): File? {
+    if (io.github.bancott.deepport.ui.share.NativePng.available) {
+        val attempt = runCatching {
+            captureLongScreenshotWith(view, context, useNativePng = true)
+        }
+        val nativeFile = attempt.getOrNull()
+        if (attempt.isSuccess && nativeFile != null) return nativeFile
+        val error = attempt.exceptionOrNull()
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        error?.let {
+            Log.w("ShareCapture", "native PNG failed, falling back to Kotlin", it)
+        }
+    }
+    return runCatching {
+        captureLongScreenshotWith(view, context, useNativePng = false)
+    }.onFailure {
+        if (it is kotlinx.coroutines.CancellationException) throw it
+        Log.w("ShareCapture", "Kotlin PNG writer failed", it)
+    }.getOrNull()
+}
+
+private suspend fun captureLongScreenshotWith(
+    view: WebView,
+    context: Context,
+    useNativePng: Boolean,
+): File? {
+    val totalStart = System.nanoTime()
+    val raw = view.evalJsSuspend("window.capturePrepare ? window.capturePrepare() : ''")
+    if (raw.isBlank() || raw == "null") return null
+    val payload = runCatching {
+        (org.json.JSONTokener(raw).nextValue() as? String).orEmpty()
+    }.getOrDefault("")
+    if (payload.isBlank()) return null
+    val info = runCatching { org.json.JSONObject(payload) }.getOrNull() ?: return null
+    // 品牌头 / 字体 / 图片可能让高度在首帧后继续变化，等一拍再量一次
+    delay(320)
+    val measured = view.evalJsSuspend("window.captureMeasure ? window.captureMeasure() : 0")
+    val heightCss = measured.trim().trim('"').toDoubleOrNull()
+        ?: info.optDouble("h", 0.0)
+    val scale = view.resources.displayMetrics.density
+    val totalPx = (heightCss * scale).toInt()
+    val widthPx = view.width
+    val viewportPx = view.height
+    if (totalPx <= 0 || widthPx <= 0 || viewportPx <= 0) {
+        runCatching { view.evalJsSuspend("window.captureRestore && window.captureRestore()") }
+        return null
+    }
+
+    val dir = File(context.cacheDir, "share-img").apply { mkdirs() }
+    dir.listFiles()?.forEach { if (it.isFile) it.delete() }
+    val file = File(dir, "share-${System.currentTimeMillis()}.png")
+    val tile = Bitmap.createBitmap(widthPx, viewportPx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(tile)
+    var tiles = 0
+    var rowsTotal = 0
+    var scrollNs = 0L
+    var drawNs = 0L
+    var encodeNs = 0L
+    val loopStart = System.nanoTime()
+
+    try {
+        val writer: io.github.bancott.deepport.ui.share.PngTileWriter =
+            if (useNativePng) {
+                io.github.bancott.deepport.ui.share.NativePngTileWriter(file, widthPx, totalPx)
+            } else {
+                io.github.bancott.deepport.ui.share.JavaPngTileWriter(
+                    file,
+                    widthPx,
+                    totalPx,
+                    viewportPx,
+                )
+            }
+        writer.use { png ->
+            var capturedPx = 0
+            while (capturedPx < totalPx) {
+                val cycleStart = System.nanoTime()
+                val desiredCss = capturedPx.toDouble() / scale
+                val raw = view.evalJsSuspend("window.captureScroll ? window.captureScroll($desiredCss) : 0")
+                val actualCss = raw.trim().trim('"').toDoubleOrNull() ?: desiredCss
+                delay(90)
+                val scrollEnd = System.nanoTime()
+                scrollNs += scrollEnd - cycleStart
+                canvas.drawColor(0xFF0F0F0F.toInt())
+                view.draw(canvas)
+                val drawEnd = System.nanoTime()
+                drawNs += drawEnd - scrollEnd
+
+                val startPx = Math.round(actualCss * scale).toInt()
+                val skip = (capturedPx - startPx).coerceIn(0, viewportPx - 1)
+                val rows = minOf(viewportPx - skip, totalPx - capturedPx)
+                if (rows <= 0) break
+                Log.d(
+                    "ShareCapture",
+                    "captured=$capturedPx desired=$desiredCss actual=$actualCss start=$startPx skip=$skip rows=$rows total=$totalPx",
+                )
+                png.writeTile(tile, skip, rows)
+                encodeNs += System.nanoTime() - drawEnd
+                tiles++
+                rowsTotal += rows
+                capturedPx += rows
+            }
+        }
+    } finally {
+        tile.recycle()
+        runCatching { view.evalJsSuspend("window.captureRestore && window.captureRestore()") }
+    }
+    val loopNs = System.nanoTime() - loopStart
+    Log.d(
+        "ShareCapturePerf",
+        "mode=${if (useNativePng) "native" else "fallback"} tiles=$tiles rows=$rowsTotal " +
+            "loopMs=${loopNs / 1_000_000} scrollMs=${scrollNs / 1_000_000} " +
+            "drawMs=${drawNs / 1_000_000} encodeMs=${encodeNs / 1_000_000} " +
+            "totalMs=${(System.nanoTime() - totalStart) / 1_000_000} " +
+            "bytes=${file.length()}",
+    )
+    return file
 }

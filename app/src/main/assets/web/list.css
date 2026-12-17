@@ -256,6 +256,12 @@ html, body.list-page {
 }
 .reasoning-body.show { display: block; }
 
+/* 无深度思考、只有搜索步骤：不显示“已思考”标题，也不要底部羽化把搜索行吃掉。 */
+.reasoning.steps-only .reasoning-body.show {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 /* 官方 .content：左侧圆点 + 1px 引导线，正文缩进 22px（Android 24px，这里取桌面值） */
 .reasoning-body .content {
   position: relative;
@@ -728,3 +734,172 @@ html, body.list-page {
 .tl-open-body ul.tl-pages li { margin: 0; padding-left: 0; }
 /* 未开深度思考时的「正在阅读」：正文首行，左对齐，与正文同字号 */
 .pending-line { font-size: 15px; line-height: 26px; color: var(--fg2); }
+
+
+/* 分享选择模式 */
+body.share-mode #list { padding-left: 34px; }
+.share-check {
+  position: absolute;
+  left: 0;
+  top: 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  /* 与原生「全选」同尺寸同描边 */
+  border: 1.5px solid var(--fg2, #8A8A8E);
+  background: var(--surface2, rgba(127, 127, 127, 0.12));
+  box-sizing: border-box;
+  z-index: 3;
+}
+/* 分享模式给勾选圈让出内容宽度，避免和「已思考」图标重叠 */
+body.share-mode .msg,
+body.share-mode .msg.user { padding-left: 56px !important; }
+body.share-mode .msg.user .share-check { left: 0; }
+.share-check.checked { background: #4D6BFE; border-color: #4D6BFE; }
+.share-check.checked::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+body.share-mode .msg { pointer-events: auto; position: relative; }
+body.share-mode .msg .actions { display: none !important; }
+body.share-mode .msg.share-selected { background: rgba(77, 107, 254, 0.10); border-radius: 14px; }
+
+/* 多选分享：左侧勾选圈 */
+.msg.selectable { position: relative; padding-left: 62px; }
+.msg.user.selectable { padding-left: 62px; }
+.sel-check {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fg2, #8A8A8E);
+  background: var(--surface2, rgba(127, 127, 127, 0.12));
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.sel-check.on {
+  border-color: var(--link);
+  background: var(--link);
+}
+.sel-check.on::after {
+  content: '';
+  position: absolute;
+  left: 8.5px;
+  top: 4.5px;
+  width: 5px;
+  height: 10px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+
+/* 动作条复制图标：与长按菜单同一个官方图标（PNG alpha 做蒙版，currentColor 着色） */
+.msg .actions .copy-glyph {
+  display: block;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: url("data:image/png;base64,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") center / contain no-repeat;
+  mask: url("data:image/png;base64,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") center / contain no-repeat;
+}
+
+
+/* 展开态思考块：标题行滚到消息区顶部后吸顶，只滚下面的思考内容 */
+.reasoning-head.open {
+  position: -webkit-sticky;
+  position: sticky;
+  /* 抵消 #list 顶部 6px 内边距，标题贴到顶栏下边缘 */
+  top: -6px;
+  z-index: 6;
+  /* 吸顶时标题栏下沿羽化：只让背景在最后 10px 渐隐，文字/图标保持清晰 */
+  background: linear-gradient(
+    to bottom,
+    var(--bg, #0F0F0F) 0%,
+    var(--bg, #0F0F0F) calc(100% - 10px),
+    transparent 100%
+  );
+}
+
+
+/* 代码块头部：复制/放大按钮 + 代码/预览切换（复用 toast 圆角） */
+.md-code-bar { justify-content: flex-start; gap: 2px; }
+.md-code-lang { flex: 0 0 auto; }
+.md-code-spacer { flex: 1 1 auto; }
+.md-code-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--fg2); border-radius: 8px; -webkit-tap-highlight-color: transparent; }
+.md-code-btn svg { width: 16px; height: 16px; display: block; }
+.md-code-tabs { box-sizing: border-box; width: 126px; position: relative; display: inline-flex; align-items: center; height: 34px; padding: 2px; border-radius: 15px; background: rgba(127,127,127,.16); }
+.md-code-tabs .md-tab { flex: 1 1 0; min-width: 0; position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0; border: 0; background: transparent; color: var(--fg2); font-size: 14px; font-weight: 500; line-height: 1; border-radius: 12px; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.md-code-tabs .md-tab.active { color: #FFFFFF; }
+.md-code-tabs .md-tab-ind { position: absolute; left: 0; top: 2px; height: 30px; border-radius: 12px; background: #5F5F5F; transition: transform .24s cubic-bezier(.2,.7,.2,1), width .24s cubic-bezier(.2,.7,.2,1); }
+body.dark .md-code-tabs .md-tab-ind { background: #48484A; }
+pre.md-code-block.previewing { display: none; }
+.md-code-preview { display: none; margin-top: 0; border: 1px solid var(--outline); border-top: 0; border-radius: 0 0 12px 12px; overflow: hidden; background: var(--bg, #0F0F0F); }
+.md-code-preview.show { display: block; }
+.md-code-preview-frame { width: 100%; height: 360px; border: 0; display: block; background: var(--bg, #0F0F0F); opacity: 0; transition: opacity .18s ease; }
+.md-code-preview-frame.loaded { opacity: 1; }
+
+/* 全屏代码 / HTML 预览页 */
+.code-viewer { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; background: var(--bg, #0F0F0F); transform: translateX(100%); opacity: 0; visibility: hidden; transition: transform .24s ease, opacity .2s ease, visibility .24s; }
+.code-viewer.open { transform: none; opacity: 1; visibility: visible; }
+.cv-head { flex: none; display: flex; align-items: center; height: 56px; padding: 0 8px; }
+.cv-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 20px; background: transparent; color: var(--fg); }
+.cv-btn svg { width: 22px; height: 22px; display: block; }
+.cv-head .cv-tabs { margin: 0 auto; }
+.cv-body { flex: 1; min-height: 0; position: relative; }
+.cv-code { display: flex; height: 100%; overflow: auto; background: var(--codeBg); }
+.cv-gutter { flex: none; padding: 14px 10px 24px 16px; color: var(--fg2); font-family: 'Roboto Mono', monospace; font-size: 13px; line-height: 22px; text-align: right; white-space: pre; user-select: none; opacity: .7; }
+.cv-pre { margin: 0; padding: 14px 16px 24px 12px; font-family: 'Roboto Mono', monospace; font-size: 13px; line-height: 22px; color: var(--fg); white-space: pre; overflow: visible; }
+.cv-pre code { font-family: inherit; font-size: inherit; line-height: inherit; white-space: pre; background: transparent; padding: 0; }
+.cv-frame { width: 100%; height: 100%; border: 0; display: none; background: var(--bg, #0F0F0F); opacity: 0; transition: opacity .18s ease; }
+.cv-frame.loaded { opacity: 1; }
+body.cv-open #list { overflow: hidden; }
+
+
+/* 展开态思考内容底部羽化：只作用于展开的思考正文，向下渐隐 */
+.reasoning-body.show {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent 100%);
+}
+
+/* 正文网页引用角标：对齐官方 .ds-markdown-cite 的数字胶囊样式 */
+.ds-markdown a.ds-markdown-cite {
+  position: relative;
+  top: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  margin: 0 2px;
+  border-radius: 6px 6px 6px 0;
+  background: var(--inlineCode, var(--surface2));
+  box-shadow: inset 0 0 0 0.5px var(--outline);
+  color: var(--fg2);
+  font: 500 9px/14px -apple-system, "Roboto", "Noto Sans CJK SC", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-decoration: none;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ds-markdown a.ds-markdown-cite:active {
+  background: var(--link);
+  color: #fff;
+}
+.ds-markdown a.ds-markdown-cite + a.ds-markdown-cite {
+  margin-left: 0;
+}

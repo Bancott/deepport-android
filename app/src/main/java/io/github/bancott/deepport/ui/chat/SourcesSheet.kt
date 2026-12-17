@@ -11,7 +11,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +48,12 @@ import io.github.bancott.deepport.ui.common.rememberSiteIcon
 import io.github.bancott.deepport.ui.theme.DsText
 import io.github.bancott.deepport.ui.theme.DsTheme
 
+/** 来源卡片条目：number 是正文引用角标 / 来源列表里的 1-based 编号 */
+data class NumberedSource(
+    val number: Int,
+    val source: SourceItem,
+)
+
 /**
  * 来源列表 Sheet：点回答下方的「N 个网页」弹出，
  * 标题 + 可滚动列表（站点名 / 标题 / 摘要），点条目用浏览器打开。
@@ -51,12 +61,16 @@ import io.github.bancott.deepport.ui.theme.DsTheme
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourcesSheet(
-    sources: List<SourceItem>,
+    sources: List<NumberedSource>,
     onDismiss: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
     val colors = DsTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val screenH = LocalConfiguration.current.screenHeightDp.dp
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // 顶栏 56dp + 头部 56dp + 上下留白；最高停在顶栏下边缘
+    val maxListHeight = (screenH - statusTop - 56.dp - 56.dp - 24.dp).coerceAtLeast(160.dp)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -70,23 +84,21 @@ fun SourcesSheet(
                 .navigationBarsPadding()
                 .padding(bottom = 8.dp),
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(start = 20.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .height(56.dp),
             ) {
-                GlobeGlyph(color = colors.textSecondary, iconSize = 14.6.dp)
-                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "${sources.size} 个网页",
+                    text = "搜索结果",
                     style = DsText.label.copy(fontSize = 16.sp),
                     color = colors.textPrimary,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.align(Alignment.Center),
                 )
                 Box(
                     modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 8.dp)
                         .size(36.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onDismiss),
@@ -115,7 +127,7 @@ fun SourcesSheet(
                 return@Column
             }
             LazyColumn(
-                modifier = Modifier.heightIn(max = 460.dp),
+                modifier = Modifier.heightIn(max = maxListHeight),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -124,12 +136,13 @@ fun SourcesSheet(
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                itemsIndexed(sources, key = { index, item -> "$index-${item.url}" }) { _, item ->
+                itemsIndexed(sources, key = { index, item -> "$index-${item.source.url}" }) { _, item ->
                     SourceRow(
-                        source = item,
+                        source = item.source,
+                        number = item.number,
                         onClick = {
-                            onDismiss()
-                            onOpen(item.url)
+                            // 不在这里关卡片：网页返回时还要恢复到这组来源卡片
+                            onOpen(item.source.url)
                         },
                     )
                 }
@@ -141,6 +154,7 @@ fun SourcesSheet(
 @Composable
 private fun SourceRow(
     source: SourceItem,
+    number: Int,
     onClick: () -> Unit,
 ) {
     val colors = DsTheme.colors
@@ -186,6 +200,20 @@ private fun SourceRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(colors.surface2)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = number.toString(),
+                    style = DsText.meta.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                    color = colors.textSecondary,
+                )
+            }
         }
         Spacer(Modifier.height(4.dp))
         Text(

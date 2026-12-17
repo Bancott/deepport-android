@@ -37,8 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import kotlinx.coroutines.launch
 import io.github.bancott.deepport.BuildConfig
 import io.github.bancott.deepport.data.UpdateChecker
@@ -217,42 +215,26 @@ fun SettingsScreen(
     }
 
     updateRelease?.let { release ->
-        AlertDialog(
-            onDismissRequest = { updateRelease = null },
-            title = { Text("发现新版本 ${release.version}", color = colors.textPrimary) },
-            text = {
-                Text(
-                    text = release.notes.ifBlank { "新版本已发布，建议下载更新。" }.take(400),
-                    color = colors.textSecondary,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        runCatching {
-                            ctx.startActivity(
-                                android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse(
-                                        release.url.ifBlank {
-                                            "https://github.com/Bancott/deepport-android/releases/latest"
-                                        },
-                                    ),
-                                ),
-                            )
-                        }
-                        updateRelease = null
-                    },
-                ) {
-                    Text("去下载", color = colors.primary)
+        UpdateDialog(
+            release = release,
+            currentVersion = BuildConfig.VERSION_NAME,
+            darkTheme = isDarkTheme,
+            onDismiss = { updateRelease = null },
+            onDownload = {
+                runCatching {
+                    ctx.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(
+                                release.url.ifBlank {
+                                    "https://github.com/Bancott/deepport-android/releases/latest"
+                                },
+                            ),
+                        ),
+                    )
                 }
+                updateRelease = null
             },
-            dismissButton = {
-                TextButton(onClick = { updateRelease = null }) {
-                    Text("稍后", color = colors.textSecondary)
-                }
-            },
-            containerColor = colors.dialog,
         )
     }
 }
@@ -368,7 +350,6 @@ private fun SettingsRowShell(
         )
     }
 }
-
 
 
 
