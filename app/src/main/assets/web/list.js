@@ -996,6 +996,7 @@
       window.setLocale(payload.locale)
       messages = payload.messages || []
       generating = !!payload.generating
+      document.body.classList.toggle('call-mode', !!payload.callMode)
       document.getElementById('list').dataset.sessionTokens = String(payload.sessionTokens || 0)
     } catch (e) {
       console.error('setMessages parse failed: ' + e)

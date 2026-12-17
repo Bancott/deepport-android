@@ -334,6 +334,7 @@ fun WebChatList(
         JSONObject().put("messages", arr).put("sessionTokens", sessionTokens)
             .put("fs", fontScale.toDouble())
             .put("generating", generating)
+            .put("callMode", callMode)
             .put("readingId", readingMessageId ?: "")
             .put("locale", JSONObject(localeJson))
             .toString()
@@ -853,7 +854,7 @@ internal class ChatWebHost {
  */
 internal object ChatWeb {
     // 带版本号：WebView 会按 URL 缓存 file:// 资源，改样式/脚本后必须换 URL 才能生效
-    private const val PAGE_URL = "file:///android_asset/web/list.html?v=20270113"
+    private const val PAGE_URL = "file:///android_asset/web/list.html?v=20270115"
 
     val host = ChatWebHost()
 

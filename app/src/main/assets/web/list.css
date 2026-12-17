@@ -903,3 +903,7 @@ body.cv-open #list { overflow: hidden; }
 .ds-markdown a.ds-markdown-cite + a.ds-markdown-cite {
   margin-left: 0;
 }
+
+/* 通话字幕：底部羽化区留出滚动空间；回到底部按钮随底色块上移 */
+body.call-mode #list { padding-bottom: 92px; }
+body.call-mode .jump-bottom { bottom: 76px; }

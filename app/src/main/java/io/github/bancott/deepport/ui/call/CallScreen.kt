@@ -273,6 +273,23 @@ fun CallScreen(
                             .graphicsLayer { alpha = 1f - progress }
                             .background(callColors.bg),
                     )
+                    // 字幕态底部羽化：底色块上移到「轻触打断」上方一点（纯色从距底
+                    // 57dp 开始，正好在提示 pill 顶上方约 13dp），上缘 27dp 透明→底色渐变，
+                    // 滚动内容柔和淡出，不再被底栏平直切断。
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(84.dp)
+                            .graphicsLayer { alpha = progress }
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to callColors.bg.copy(alpha = 0f),
+                                    0.32f to callColors.bg,
+                                    1f to callColors.bg,
+                                ),
+                            ),
+                    )
                 }
 
                 CallFooter(
@@ -943,7 +960,7 @@ private fun InterruptHint(onClick: () -> Unit) {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = "说话或轻触打断",
+            text = "轻触打断",
             style = DsText.caption.copy(fontSize = 14.sp, lineHeight = 20.sp),
             color = colors.statusText,
         )
